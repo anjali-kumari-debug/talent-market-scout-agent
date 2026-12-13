@@ -87,7 +87,8 @@ def test_too_few_postings_broadens_at_most_twice(graph, fake_adzuna):
     assert result["broaden_retries"] == 2
     assert len(fake_adzuna.calls) == 3          # initial + 2 broadened fetches
     assert result["brief"].run_notes.postings_relevant == 9
-    assert any("limited data" in n for n in result["notes"])
+    assert any("limited data" in w for w in result["warnings"])
+    assert any("limited data" in w for w in result["brief"].run_notes.warnings)
     # Second broaden widened the location -> confidence can't be High.
     assert all(i.confidence != "High" for i in result["brief"].insights)
 

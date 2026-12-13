@@ -149,6 +149,7 @@ class RunNotes(BaseModel):
     broaden_retries: int
     assumptions: list[str]
     limitations: list[str]
+    warnings: list[str] = []  # run-specific issues that weaken findings (limited data, partial batches)
     errors: list[str]
     model: str
     generated_at: str

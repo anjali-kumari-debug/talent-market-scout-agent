@@ -124,7 +124,8 @@ class AgentState(TypedDict, total=False):
 
     # Bookkeeping that ends up in the brief's run notes
     assumptions: Annotated[list[str], operator.add]
-    notes: Annotated[list[str], operator.add]
+    notes: Annotated[list[str], operator.add]     # progress log: what happened, step by step
+    warnings: Annotated[list[str], operator.add]  # things that weaken the findings (shown in the brief)
     errors: Annotated[list[str], operator.add]
 
 

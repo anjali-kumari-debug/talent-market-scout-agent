@@ -105,7 +105,7 @@ python -m evals.run_evals   # 10 live agent cases scored against invariants -> e
 | `batches_total`, `extractions`, `failed_batches` | `prepare_batches`, `analyse_batch` | `compute_stats` | parallel batch results, merged by `operator.add` |
 | `stats` | `compute_stats` | `write_brief` | **every number in the brief** |
 | `brief`, `brief_markdown` | `write_brief` | CLI / UI | the output |
-| `assumptions`, `notes`, `errors` | many | brief run notes | appended lists, never overwritten |
+| `assumptions`, `notes`, `warnings`, `errors` | many | brief run notes (`notes` = progress log only) | appended lists, never overwritten |
 
 ### Human-in-the-loop
 - `ask_user` contains **only** `interrupt()`. On resume LangGraph re-runs the paused node from the top, so the

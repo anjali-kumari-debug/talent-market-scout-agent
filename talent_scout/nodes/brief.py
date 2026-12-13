@@ -256,6 +256,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             broaden_retries=state.get("broaden_retries", 0),
             assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
             limitations=limitations,
+            warnings=list(dict.fromkeys(state.get("warnings") or [])),
             errors=list(dict.fromkeys(state.get("errors") or [])),
             model=s.llm_model,
             generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),

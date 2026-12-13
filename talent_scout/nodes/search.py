@@ -149,8 +149,9 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
     retries = state.get("broaden_retries", 0)
     notes = [f"Fetch attempt {retries + 1}: {len(raw)} postings fetched, {len(postings)} unique after dedupe, "
              f"{n_match} with a matching title."]
+    warnings = []
     if n_match < s.min_postings and retries >= s.max_broaden_retries:
-        notes.append(
+        warnings.append(
             f"Only {n_match} relevant postings after {retries} broadened searches "
             f"(target minimum {s.min_postings}); findings are based on limited data."
         )
@@ -159,6 +160,7 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
         "total_available": total_available,
         "errors": [e for e in dict.fromkeys(tool_errors) if e not in already],
         "notes": notes,
+        "warnings": warnings,
     }
 
 

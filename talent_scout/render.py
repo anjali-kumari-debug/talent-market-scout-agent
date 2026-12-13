@@ -48,7 +48,7 @@ def render_markdown(b: MarketBrief) -> str:
         f"- Searches run: {len(n.search_queries)}",
     ]
     lines += [f"  - `{q}`" for q in n.search_queries]
-    for title, items in (("Assumptions", n.assumptions), ("Limitations", n.limitations), ("Errors", n.errors)):
+    for title, items in (("Assumptions", n.assumptions), ("Warnings", n.warnings), ("Limitations", n.limitations), ("Errors", n.errors)):
         if items:
             lines += ["", f"**{title}**"] + [f"- {x}" for x in items]
     lines += ["", f"_Model: {n.model} · generated {n.generated_at}_", ""]

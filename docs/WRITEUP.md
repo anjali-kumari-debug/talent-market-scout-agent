@@ -13,7 +13,7 @@ The agent is a single LangGraph `StateGraph` of 12 named nodes:
 All routing is in conditional edges. The two required decisions are *clarify or skip* and *enough postings or
 broaden (max 2)*. Two more edges bound the tool loop, and one fans out the batches with `Send`.
 
-State is a `TypedDict`. List fields that several nodes add to (Q&A, notes, errors, per-batch extractions) use
+State is a `TypedDict`. List fields that several nodes add to (Q&A, notes, warnings, errors, per-batch extractions) use
 `operator.add` reducers, so parallel batches merge safely.
 
 The central decision: **the LLM handles language and Python computes numbers.**

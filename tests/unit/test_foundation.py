@@ -87,7 +87,7 @@ def test_countries_and_currencies_line_up():
 
 def test_list_fields_that_merge_use_reducers():
     hints = get_type_hints(AgentState, include_extras=True)
-    for field in ("clarifications", "extractions", "failed_batches", "assumptions", "notes", "errors"):
+    for field in ("clarifications", "extractions", "failed_batches", "assumptions", "notes", "warnings", "errors"):
         assert hints[field].__metadata__[0] is operator.add, field
     # Fields that must be REPLACED, not appended, have no reducer.
     for field in ("postings", "stats", "brief", "clarify_rounds", "broaden_retries"):
@@ -133,3 +133,34 @@ def test_posting_facts_reject_unknown_labels():
     with pytest.raises(ValidationError):
         PostingFacts(posting_id="1", is_relevant=True, relevance_reason="x", skills=[],
                      seniority="unknown", work_mode="on the moon", pay_period_hint="unknown")
+
+
+# ---------- warnings field ----------
+
+def test_partial_batch_is_reported_as_a_warning(monkeypatch):
+    from talent_scout.nodes import analyse
+    from talent_scout.schemas.brief import BatchExtraction
+    facts = PostingFacts(posting_id="1", is_relevant=True, relevance_reason="x", skills=[],
+                         seniority="unknown", work_mode="unknown", pay_period_hint="unknown")
+    monkeypatch.setattr(analyse, "ask_structured", lambda *_: BatchExtraction(items=[facts]))
+    out = analyse.analyse_batch({"batch_id": 3, "role_context": "Data Analyst",
+                                 "postings": [Posting(id="1", title="Data Analyst"), Posting(id="2", title="Data Analyst")]})
+    assert out["warnings"] == ["Batch 3: the model returned facts for 1 of 2 postings."]
+    assert "notes" not in out
+
+
+def test_markdown_shows_warnings_section():
+    from talent_scout.render import render_markdown
+    from talent_scout.schemas.brief import HiringOutlook, MarketBrief, Recommendations, RunNotes
+    brief = MarketBrief(
+        role="Data Analyst", location="Bangalore", summary="The market is small. Data is limited.", insights=[],
+        recommendations=Recommendations(job_title="Data Analyst", top_skills=[]),
+        outlook=HiringOutlook(rating="Competitive", reason="x", signals=[], score=3),
+        run_notes=RunNotes(questions_and_answers=[], search_queries=[], postings_fetched_unique=8,
+                           postings_title_match=8, postings_analysed=8, postings_relevant=8, batches=1,
+                           failed_batches=0, broaden_retries=2, assumptions=[], limitations=[], errors=[],
+                           warnings=["Only 8 relevant postings; findings are based on limited data."],
+                           model="m", generated_at="now"),
+    )
+    md = render_markdown(brief)
+    assert "**Warnings**" in md and "limited data" in md

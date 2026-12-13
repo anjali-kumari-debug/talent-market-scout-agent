@@ -39,16 +39,16 @@ def select_for_analysis(state: AgentState) -> tuple[list[Posting], list[str]]:
     """
     s = get_settings()
     unique = state.get("postings") or []
-    notes: list[str] = []
+    warnings: list[str] = []
     chosen = [p for p in unique if p.title_match]
     if not chosen and unique:
         chosen = list(unique)
-        notes.append("No posting titles matched the plan exactly; the LLM judged relevance for all postings.")
+        warnings.append("No posting titles matched the plan exactly; the LLM judged relevance for all postings.")
     chosen.sort(key=lambda p: p.created or "", reverse=True)
     if len(chosen) > s.max_analysed:
-        notes.append(f"Analysed the newest {s.max_analysed} of {len(chosen)} relevant-looking postings (cost cap).")
+        warnings.append(f"Analysed the newest {s.max_analysed} of {len(chosen)} relevant-looking postings (cost cap).")
         chosen = chosen[: s.max_analysed]
-    return chosen, notes
+    return chosen, warnings
 
 
 def _batches(state: AgentState) -> list[list[Posting]]:
@@ -67,10 +67,10 @@ def _role_context(state: AgentState) -> str:
 
 
 def prepare_batches(state: AgentState) -> dict[str, Any]:
-    chosen, notes = select_for_analysis(state)
+    chosen, warnings = select_for_analysis(state)
     batches = _batches(state)
-    notes.append(f"Analysing {len(chosen)} postings in {len(batches)} batch(es).")
-    return {"batches_total": len(batches), "notes": notes}
+    notes = [f"Analysing {len(chosen)} postings in {len(batches)} batch(es)."]
+    return {"batches_total": len(batches), "notes": notes, "warnings": warnings}
 
 
 def fan_out_batches(state: AgentState) -> list[Send] | str:
@@ -111,10 +111,10 @@ def analyse_batch(inp: BatchInput) -> dict[str, Any]:
         if item.posting_id in ids and item.posting_id not in seen:
             kept.append(item)
             seen.add(item.posting_id)
-    notes = []
+    warnings = []
     if len(kept) < len(batch):
-        notes.append(f"Batch {inp['batch_id']}: the model returned facts for {len(kept)} of {len(batch)} postings.")
-    return {"extractions": kept, "notes": notes}
+        warnings.append(f"Batch {inp['batch_id']}: the model returned facts for {len(kept)} of {len(batch)} postings.")
+    return {"extractions": kept, "warnings": warnings}
 
 
 # ---------- deterministic statistics ----------

@@ -54,7 +54,8 @@ class Runner:
                                      reasons=value.get("reasons", []),
                                      state=self.graph.get_state(config).values)
                 if on_progress:
-                    notes = update.get("notes", []) if isinstance(update, dict) else []
+                    upd = update if isinstance(update, dict) else {}
+                    notes = upd.get("notes", []) + [f"Warning: {w}" for w in upd.get("warnings", [])]
                     on_progress(node, notes)
         state = self.graph.get_state(config).values
         return RunResult(thread_id, "done", brief=state.get("brief"), markdown=state.get("brief_markdown"), state=state)

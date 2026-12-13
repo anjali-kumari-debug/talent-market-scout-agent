@@ -52,6 +52,11 @@ class SearchPlan(BaseModel):
     country_code: str = Field(description="ISO 3166-1 alpha-2, lowercase.")
     max_days_old: int = Field(description="Only postings from the last N days (7-90).")
     target_postings: int = Field(description="How many unique postings we aim to collect (50-300).")
+    exclude_terms: list[str] = Field(
+        default_factory=list,
+        description="0-3 words whose postings are off-target for this request (e.g. 'intern' for a senior role). "
+                    "Empty if none.",
+    )
     rationale: str = Field(description="One sentence on why this plan fits the request.")
 
 
@@ -103,7 +108,32 @@ class Posting(BaseModel):
     category: Optional[str] = None
     redirect_url: Optional[str] = None
     source_query: str = ""  # which search produced it (traceability)
+    country: str = ""       # search country code
+    salary_currency: Optional[str] = None  # currency of salary_min/max (the country's currency)
     title_match: bool = False  # stage-1 relevance (set by collect_postings)
+
+
+class SearchRecord(BaseModel):
+    """Provenance + evidence for ONE executed (or refused) tool call.
+
+    Kept in state separately from the chat messages: the messages are the
+    model's conversation, this is the audit trail the brief is built from.
+    """
+
+    tool_call_id: str
+    attempt: int                     # 0 = original search, 1-2 = broaden attempts
+    what: str = ""
+    where: str = ""
+    country: str = ""
+    max_days_old: int = 0
+    pages: int = 0
+    exclude_terms: list[str] = []
+    status: Literal["ok", "partial", "error", "refused"]
+    n_results: int = 0
+    total_available: int = 0
+    duration_s: float = 0.0
+    error: str = ""
+    postings: list[Posting] = []     # the source evidence returned by this call
 
 
 # ---------- The graph state ----------
@@ -131,6 +161,8 @@ class AgentState(TypedDict, total=False):
     search_plan: SearchPlan
     messages: Annotated[list[AnyMessage], add_messages]  # fetch agent's tool-calling conversation
     tool_rounds: int                      # model->tool cycles in the current fetch attempt
+    search_log: Annotated[list[SearchRecord], operator.add]  # every tool call: args, outcome, evidence
+    search_started_at: float              # wall-clock start of searching (time budget)
     postings: list[Posting]               # unique postings collected so far (title_match flag set)
     total_available: int                  # Adzuna's own count for the original (pre-broaden) searches
     location_widened: bool                # a search used a different location than the plan (fact, from tool args)

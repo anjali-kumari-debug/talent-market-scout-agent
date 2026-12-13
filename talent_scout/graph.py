@@ -9,15 +9,14 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from pydantic import BaseModel
 from langgraph.graph import END, START, StateGraph
-from langgraph.prebuilt import ToolNode
 
 from talent_scout.nodes.analyse import analyse_batch, compute_stats, fan_out_batches, prepare_batches
 from talent_scout.nodes.brief import write_brief
 from talent_scout.nodes.clarify import ask_user, assess_clarity, intake, route_after_clarity, validate_answers
 from talent_scout.nodes.search import (
-    TOOLS,
     broaden,
     collect_postings,
+    run_searches,
     fetch_agent,
     plan_search,
     route_after_fetch_agent,
@@ -56,7 +55,7 @@ def build_graph(checkpointer=None):
     # Step 3: plan and gather
     g.add_node("plan_search", plan_search)
     g.add_node("fetch_agent", fetch_agent)    # LLM with the jobs tool bound
-    g.add_node("tools", ToolNode(TOOLS))      # executes the LLM's tool calls
+    g.add_node("tools", run_searches)         # explicit tool loop: runs the LLM's calls within budgets
     g.add_node("collect_postings", collect_postings)
     g.add_node("broaden", broaden)
 

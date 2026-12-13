@@ -53,6 +53,10 @@ class Settings:
     max_clarify_rounds: int
     # Cap on model -> tool -> model cycles per fetch attempt (cost guard).
     max_tool_rounds: int
+    # Hard per-run search budgets, enforced by the tool loop whatever the model asks for.
+    max_search_calls: int
+    max_records: int
+    search_time_budget_s: float
     results_per_page: int
     max_pages_per_call: int
     http_timeout_s: float
@@ -75,6 +79,9 @@ def get_settings() -> Settings:
         max_broaden_retries=int(os.getenv("MAX_BROADEN_RETRIES", "2")),
         max_clarify_rounds=int(os.getenv("MAX_CLARIFY_ROUNDS", "2")),
         max_tool_rounds=int(os.getenv("MAX_TOOL_ROUNDS", "2")),
+        max_search_calls=int(os.getenv("MAX_SEARCH_CALLS", "12")),
+        max_records=int(os.getenv("MAX_RECORDS", "1500")),
+        search_time_budget_s=float(os.getenv("SEARCH_TIME_BUDGET_S", "120")),
         results_per_page=50,
         max_pages_per_call=4,
         http_timeout_s=float(os.getenv("HTTP_TIMEOUT_S", "15")),

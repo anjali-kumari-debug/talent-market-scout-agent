@@ -18,8 +18,6 @@ from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
 
-from langchain_core.messages import AIMessage
-
 from talent_scout.analytics.confidence import coverage_caveats, pay_caveats, score_confidence
 from talent_scout.analytics.outlook import LIMITATION, hiring_outlook
 from talent_scout.config import get_settings
@@ -213,14 +211,16 @@ def build_recommendations(stats: MarketStats, title: str) -> Recommendations:
 
 
 def search_queries(state: AgentState) -> list[str]:
-    queries = []
-    for m in state.get("messages") or []:
-        if isinstance(m, AIMessage):
-            for call in m.tool_calls:
-                a = call.get("args", {})
-                queries.append(f"{a.get('what')} | {a.get('where') or 'all'} | {a.get('country')} | "
-                               f"{a.get('max_days_old', 30)}d | {a.get('pages', 1)}p")
-    return queries
+    """One line per tool call from the provenance log: what the model searched and what came back."""
+    lines = []
+    for r in state.get("search_log") or []:
+        excl = f" | -{','.join(r.exclude_terms)}" if r.exclude_terms else ""
+        lines.append(f"{r.what} | {r.where or 'all'} | {r.country} | {r.max_days_old}d | {r.pages}p{excl} "
+                     f"-> {r.status}, {r.n_results} postings" + (f" (attempt {r.attempt})" if r.attempt else ""))
+    return lines
+
+
+ATTRIBUTION = "Job postings and salary data: the Adzuna API (https://www.adzuna.com)."
 
 
 # ---------- the node ----------
@@ -262,6 +262,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
 
     s = get_settings()
     limitations = [
+        ATTRIBUTION,
         LIMITATION,
         "Adzuna returns description snippets, so skill counts are lower bounds.",
         "Pay statistics exclude Adzuna's predicted salaries and use only employer-stated pay.",

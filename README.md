@@ -184,6 +184,12 @@ that insight's computed facts. If it doesn't, the plain computed sentence is kep
 | Zero postings | a valid "insufficient data" brief, never a crash |
 
 ## Known limitations
+- **Data licence and attribution.** Adzuna's terms allow personal and academic research free of charge and
+  require crediting Adzuna as the source of salary and vacancy data; every brief does so. Commercial analysis
+  (including aggregate counts and average salaries in a revenue-generating product) needs a written licence
+  from Adzuna. This project is an assessment prototype, not a licensed product.
+- **Adzuna details not in its public docs** (`max_days_old`, the 50-results-per-page cap, the `count` field,
+  rate limits) were taken from the API's observed behaviour; `pytest -m live` re-checks them.
 - Job postings show **demand only**, so the outlook is a proxy.
 - Adzuna returns **description snippets**, so skill counts are lower bounds.
 - **No currency conversion:** pay is reported in the search country's currency, and a different requested

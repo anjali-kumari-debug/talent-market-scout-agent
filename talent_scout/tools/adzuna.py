@@ -17,12 +17,13 @@ Design choices worth explaining:
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
 from langchain_core.tools import tool
 
-from talent_scout.config import SUPPORTED_COUNTRIES, get_settings, redact_secrets
+from talent_scout.config import COUNTRY_CURRENCY, SUPPORTED_COUNTRIES, get_settings, redact_secrets
 from talent_scout.state import Posting
 
 BASE_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
@@ -58,7 +59,15 @@ def _get_page(country: str, page: int, params: dict[str, Any]) -> dict[str, Any]
             last_problem = f"network error: {exc.__class__.__name__}"
         else:
             if resp.status_code == 200:
-                return resp.json()
+                try:
+                    data = resp.json()
+                except ValueError:
+                    raise JobsApiError("malformed response: body is not JSON") from None
+                if not isinstance(data, dict):
+                    raise JobsApiError(f"malformed response: expected a JSON object, got {type(data).__name__}")
+                return data
+            if resp.status_code in (401, 403):
+                raise JobsApiError(f"HTTP {resp.status_code}: authentication failed (check ADZUNA_APP_ID / ADZUNA_APP_KEY)")
             if resp.status_code not in RETRYABLE_STATUS:
                 # 400/401/403 etc. won't fix themselves; fail fast.
                 raise JobsApiError(redact_secrets(f"HTTP {resp.status_code}: {resp.text[:200]}"))
@@ -72,34 +81,65 @@ def _get_page(country: str, page: int, params: dict[str, Any]) -> dict[str, Any]
     raise JobsApiError(f"gave up after {MAX_HTTP_ATTEMPTS} attempts ({last_problem})")
 
 
-def _to_posting(raw: dict[str, Any], source_query: str) -> Posting:
-    """Map one Adzuna result to our Posting model, tolerating missing fields."""
+def _clean(text: Any) -> str:
+    return " ".join(str(text or "").split())
+
+
+def _iso_utc(value: Any) -> Optional[str]:
+    """Adzuna dates like '2026-12-01T10:00:00Z' -> '2026-12-01T10:00:00+00:00'; junk -> None."""
+    try:
+        ts = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _url(value: Any) -> Optional[str]:
+    url = str(value or "").strip()
+    return url if url.startswith(("https://", "http://")) else None
+
+
+def _to_posting(raw: dict[str, Any], source_query: str, country: str = "") -> Optional[Posting]:
+    """Map one Adzuna result to our Posting model. None if it lacks an id or title."""
 
     def _num(value: Any) -> Optional[float]:
         try:
-            return float(value) if value not in (None, "") else None
+            num = float(value) if value not in (None, "") else None
         except (TypeError, ValueError):
             return None
+        return num if num is not None and num > 0 else None
 
+    def _name(obj: Any) -> Optional[str]:
+        return _clean(obj.get("display_name")) or None if isinstance(obj, dict) else None
+
+    job_id, title = _clean(raw.get("id")), _clean(raw.get("title"))
+    if not job_id or not title:
+        return None
+    salary_min, salary_max = _num(raw.get("salary_min")), _num(raw.get("salary_max"))
     return Posting(
-        id=str(raw.get("id", "")),
-        title=(raw.get("title") or "").strip(),
-        company=(raw.get("company") or {}).get("display_name"),
-        location=(raw.get("location") or {}).get("display_name"),
-        salary_min=_num(raw.get("salary_min")),
-        salary_max=_num(raw.get("salary_max")),
-        # Adzuna sends "1"/"0" as strings.
-        salary_is_predicted=str(raw.get("salary_is_predicted", "0")) == "1",
-        created=raw.get("created"),
-        description=raw.get("description") or "",
-        contract_time=raw.get("contract_time"),
-        category=(raw.get("category") or {}).get("label"),
-        redirect_url=raw.get("redirect_url"),
+        id=job_id,
+        title=title,
+        company=_name(raw.get("company")),
+        location=_name(raw.get("location")),
+        salary_min=salary_min,
+        salary_max=salary_max,
+        # Adzuna sends 1/0 (number or string): 1 = Adzuna estimated the pay, the employer did not state it.
+        salary_is_predicted=str(raw.get("salary_is_predicted", "0")).strip() == "1",
+        salary_currency=COUNTRY_CURRENCY.get(country) if (salary_min or salary_max) else None,
+        created=_iso_utc(raw.get("created")),
+        description=_clean(raw.get("description")),  # Adzuna returns a snippet, not the full ad
+        contract_time=raw.get("contract_time") if isinstance(raw.get("contract_time"), str) else None,
+        category=(raw.get("category") or {}).get("label") if isinstance(raw.get("category"), dict) else None,
+        redirect_url=_url(raw.get("redirect_url")),
         source_query=source_query,
+        country=country,
     )
 
 
-def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages: int) -> tuple[list[Posting], int, list[str]]:
+def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages: int,
+                   exclude_terms: list[str] | None = None) -> tuple[list[Posting], int, list[str]]:
     """Fetch up to `pages` pages. Returns (postings, total_available, errors).
 
     Plain function (not the tool) so tests and other code can call it directly.
@@ -115,6 +155,8 @@ def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages
     }
     if where.strip():
         params["where"] = where  # omitted = whole country
+    if exclude_terms:
+        params["what_exclude"] = " ".join(t.strip() for t in exclude_terms if t.strip())
 
     postings: list[Posting] = []
     total, errors = 0, []
@@ -125,9 +167,19 @@ def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages
         except JobsApiError as exc:
             errors.append(redact_secrets(f"search '{query_label}' page {page}: {exc}"))
             break  # keep what we already have
-        results = data.get("results") or []
-        total = int(data.get("count") or total)
-        postings.extend(_to_posting(r, query_label) for r in results)
+        results = data.get("results")
+        if not isinstance(results, list):
+            errors.append(f"search '{query_label}' page {page}: malformed response (no 'results' list)")
+            break
+        try:
+            total = int(data.get("count") or total)
+        except (TypeError, ValueError):
+            pass  # a bad count is not worth losing the postings over
+        parsed = [_to_posting(r, query_label, country) if isinstance(r, dict) else None for r in results]
+        skipped = sum(p is None for p in parsed)
+        if skipped:
+            errors.append(f"search '{query_label}' page {page}: skipped {skipped} malformed result(s)")
+        postings.extend(p for p in parsed if p is not None)
         if len(results) < s.results_per_page:
             break  # last page reached
     return postings, total, errors
@@ -138,7 +190,8 @@ def _artifact(postings: list[Posting], total: int) -> dict:
 
 
 @tool(response_format="content_and_artifact", parse_docstring=True)
-def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pages: int = 1) -> tuple[str, dict]:
+def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pages: int = 1,
+                exclude_terms: list[str] | None = None) -> tuple[str, dict]:
     """Search live job postings on Adzuna.
 
     Args:
@@ -147,6 +200,7 @@ def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pag
         country: Two-letter lowercase country code, e.g. "in", "us", "gb".
         max_days_old: Only return postings created in the last N days.
         pages: Number of 50-result pages to fetch (1-4). Use more pages for common roles.
+        exclude_terms: Optional words to exclude, e.g. ["intern"]. Use the plan's exclude_terms.
     """
     s = get_settings()
     country = country.lower().strip()
@@ -157,7 +211,7 @@ def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pag
 
     pages = max(1, min(int(pages), s.max_pages_per_call))
     max_days_old = max(1, min(int(max_days_old), 90))
-    postings, total, errors = fetch_postings(what, where, country, max_days_old, pages)
+    postings, total, errors = fetch_postings(what, where, country, max_days_old, pages, exclude_terms)
 
     titles = sorted({p.title for p in postings})[:8]
     summary = (

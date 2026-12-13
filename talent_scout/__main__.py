@@ -53,7 +53,7 @@ def main() -> int:
     result = runner.start(args.request, on_progress=_progress)
     scripted = list(args.answers or [])
     while result.status == "needs_input":
-        print("\nThe agent needs a bit more detail:")
+        print(f"\nThe agent needs a bit more detail (round {result.round} of {result.max_rounds}):")
         answers = []
         for i, q in enumerate(result.questions, 1):
             if scripted:

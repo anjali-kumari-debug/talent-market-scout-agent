@@ -23,6 +23,8 @@ from talent_scout.prompts import CLARITY_SYSTEM, INTAKE_SYSTEM
 from talent_scout.state import QA, AgentState, ClarityAssessment, HiringRequest
 
 MAX_QUESTIONS = 3  # spec: 1-3 targeted questions
+MAX_ANSWER_CHARS = 500  # an answer is a short clarification, not a document
+NO_ANSWER = "(no answer)"
 
 
 def _qa_block(state: AgentState) -> str:
@@ -108,16 +110,32 @@ def route_after_clarity(state: AgentState) -> Literal["ask_user", "plan_search"]
     return "ask_user"
 
 
+def _clean(answer: Any) -> str:
+    text = " ".join(str(answer if answer is not None else "").split())[:MAX_ANSWER_CHARS]
+    return text or NO_ANSWER
+
+
 def _normalise_answers(resume_value: Any, questions: list[str]) -> list[QA]:
-    """Accept a list of answers (one per question) or a single free-text answer."""
+    """Turn whatever the caller resumed with into one QA per question.
+
+    Accepted shapes: a list (one answer per question, in order), a dict
+    {"answers": [...]} or a single free-text string answering everything.
+    Missing answers become "(no answer)"; extra answers are kept as a note on
+    the last question rather than silently dropped. Empty or missing answers
+    are not an error: assess_clarity simply judges the request still unclear.
+    """
     if isinstance(resume_value, dict):
         resume_value = resume_value.get("answers", "")
     if isinstance(resume_value, (list, tuple)):
-        answers = [str(a).strip() or "(no answer)" for a in resume_value]
-        answers += ["(no answer)"] * (len(questions) - len(answers))
+        answers = [_clean(a) for a in resume_value]
+        answers += [NO_ANSWER] * (len(questions) - len(answers))
+        if len(answers) > len(questions) and questions:
+            extra = "; ".join(a for a in answers[len(questions):] if a != NO_ANSWER)
+            answers = answers[: len(questions)]
+            if extra:
+                answers[-1] = f"{answers[-1]} (also: {extra})"
         return [QA(question=q, answer=a) for q, a in zip(questions, answers)]
-    text = str(resume_value).strip() or "(no answer)"
-    return [QA(question=" / ".join(questions), answer=text)]
+    return [QA(question=" / ".join(questions), answer=_clean(resume_value))]
 
 
 def ask_user(state: AgentState) -> dict[str, Any]:
@@ -127,10 +145,14 @@ def ask_user(state: AgentState) -> dict[str, Any]:
     those answers and the node finishes normally.
     """
     questions = state["clarity"].questions
+    rounds = state.get("clarify_rounds", 0)
+    # Everything the caller needs to show the pause, as plain JSON-safe data.
     resume_value = interrupt({
         "type": "clarification",
         "questions": questions,
         "reasons": state["clarity"].reasons,
+        "round": rounds + 1,
+        "max_rounds": get_settings().max_clarify_rounds,
     })
     return {
         "clarifications": _normalise_answers(resume_value, questions),

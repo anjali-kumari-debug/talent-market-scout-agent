@@ -29,7 +29,7 @@ except Exception:  # no secrets.toml locally: fine
     pass
 
 from talent_scout.llm import CapabilityError, check_capabilities, check_environment  # noqa: E402
-from talent_scout.runner import Runner, RunResult  # noqa: E402
+from talent_scout.runner import NotPausedError, Runner, RunResult  # noqa: E402
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="🔎", layout="centered")
 
@@ -79,6 +79,8 @@ runner = get_runner()
 
 # ---- 1. request ----
 if st.session_state.phase == "idle":
+    if msg := st.session_state.pop("flash", None):  # shown once, survives the rerun
+        st.error(msg)
     with st.form("request"):
         request = st.text_input("Hiring request", placeholder="e.g. Data Analyst, Bangalore")
         if st.form_submit_button("Research market", type="primary") and request.strip():
@@ -89,13 +91,20 @@ if st.session_state.phase == "idle":
 # ---- 2. pause: clarifying questions ----
 elif st.session_state.phase == "needs_input":
     result: RunResult = st.session_state.result
-    st.info(f"**{st.session_state.request_text}** needs a bit more detail before searching.")
+    st.info(f"**{st.session_state.request_text}** needs a bit more detail before searching "
+            f"(question round {result.round} of {result.max_rounds}).")
     if result.reasons:
         st.caption("Why: " + "; ".join(result.reasons))
     with st.form("answers"):
-        answers = [st.text_input(q, key=f"q{i}") for i, q in enumerate(result.questions)]
+        # Keys include the round so round 2 starts with empty boxes, not round 1's answers.
+        answers = [st.text_input(q, key=f"r{result.round}q{i}") for i, q in enumerate(result.questions)]
         if st.form_submit_button("Continue", type="primary"):
-            store(run_with_progress(lambda cb: runner.resume(result.thread_id, answers, on_progress=cb)))
+            try:
+                store(run_with_progress(lambda cb: runner.resume(result.thread_id, answers, on_progress=cb)))
+            except NotPausedError:
+                # e.g. the server restarted (in-memory checkpoints are lost) or a double submit.
+                st.session_state.phase = "idle"
+                st.session_state.flash = "This run is no longer waiting for answers. Please start the request again."
             st.rerun()
 
 # ---- 3. the brief ----

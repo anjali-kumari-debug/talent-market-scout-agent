@@ -28,9 +28,15 @@ class RunResult:
     status: Literal["needs_input", "done"]
     questions: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
+    round: int = 0          # which clarification round this pause is (1-based)
+    max_rounds: int = 0
     brief: Optional[MarketBrief] = None
     markdown: Optional[str] = None
     state: dict[str, Any] = field(default_factory=dict)
+
+
+class NotPausedError(ValueError):
+    """resume() was called for a thread that is not waiting for answers."""
 
 
 class Runner:
@@ -41,7 +47,20 @@ class Runner:
         thread_id = str(uuid.uuid4())
         return self._drive({"raw_request": request}, thread_id, on_progress)
 
+    def pending(self, thread_id: str) -> Optional[dict[str, Any]]:
+        """The open clarification request for this thread, or None.
+
+        Read from the checkpointer, so it survives a UI page reload as long as
+        the process (and its in-memory checkpointer) is alive.
+        """
+        snapshot = self.graph.get_state({"configurable": {"thread_id": thread_id}})
+        return snapshot.interrupts[0].value if snapshot.interrupts else None
+
     def resume(self, thread_id: str, answers: list[str] | str, on_progress: Optional[ProgressFn] = None) -> RunResult:
+        # Without this check, resuming an unknown or finished thread would
+        # silently start a NEW run with no request (LangGraph runs from START).
+        if self.pending(thread_id) is None:
+            raise NotPausedError(f"Run {thread_id} is not waiting for answers (unknown, finished or already resumed).")
         return self._drive(Command(resume=answers), thread_id, on_progress)
 
     def _drive(self, payload: Any, thread_id: str, on_progress: Optional[ProgressFn]) -> RunResult:
@@ -52,6 +71,7 @@ class Runner:
                     value = update[0].value
                     return RunResult(thread_id, "needs_input", questions=value["questions"],
                                      reasons=value.get("reasons", []),
+                                     round=value.get("round", 0), max_rounds=value.get("max_rounds", 0),
                                      state=self.graph.get_state(config).values)
                 if on_progress:
                     upd = update if isinstance(update, dict) else {}

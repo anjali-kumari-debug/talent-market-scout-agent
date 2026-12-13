@@ -35,12 +35,12 @@ def test_timeout_is_reported_not_raised(fake_adzuna):
         raise httpx.ReadTimeout("slow")
     fake_adzuna.handler = boom
     content, artifact = search_jobs.func("data analyst", "", "in")
-    assert content.startswith("ERROR") and artifact == []
+    assert content.startswith("ERROR") and artifact["postings"] == []
 
 
 def test_unsupported_country_is_rejected(fake_adzuna):
     content, artifact = search_jobs.func("data analyst", "Lagos", "ng")
-    assert "not supported" in content and artifact == []
+    assert "not supported" in content and artifact["postings"] == []
     assert fake_adzuna.calls == []
 
 

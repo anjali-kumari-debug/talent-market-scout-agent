@@ -26,10 +26,13 @@ def make_result(i: int, title: str = "Data Analyst", company: str | None = None,
 
 
 @pytest.fixture(autouse=True)
-def fake_settings(monkeypatch):
+def fake_settings(request, monkeypatch):
+    if request.node.get_closest_marker("live"):
+        yield  # live tests use the real keys from .env
+        return
     monkeypatch.setenv("ADZUNA_APP_ID", "test-id")
     monkeypatch.setenv("ADZUNA_APP_KEY", "test-key")
-    monkeypatch.setattr(adzuna.time, "sleep", lambda *_: None)  # no real backoff waits
+    monkeypatch.setattr(adzuna, "_sleep", lambda *_: None)  # no real backoff waits (this module only)
     config.get_settings.cache_clear()
     yield
     config.get_settings.cache_clear()

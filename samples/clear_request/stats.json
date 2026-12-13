@@ -1,0 +1,294 @@
+{
+  "demand": {
+    "n_fetched_unique": 171,
+    "n_title_match": 95,
+    "n_analysed": 95,
+    "n_relevant": 45,
+    "total_available": 195,
+    "posted_last_7_days": 14,
+    "posted_8_to_30_days": 31,
+    "posted_over_30_days": 0,
+    "n_dated": 45,
+    "median_age_days": 10.2,
+    "distinct_employers": 38,
+    "top_employers": [
+      {
+        "name": "Eurofins GSC IT DC",
+        "n_postings": 3,
+        "share": 0.067,
+        "posting_ids": [
+          "5988869393",
+          "5988869388",
+          "5969568911"
+        ]
+      },
+      {
+        "name": "Cisco",
+        "n_postings": 2,
+        "share": 0.044,
+        "posting_ids": [
+          "6002218969",
+          "6001461608"
+        ]
+      },
+      {
+        "name": "Euromonitor",
+        "n_postings": 2,
+        "share": 0.044,
+        "posting_ids": [
+          "5993356835",
+          "5986177203"
+        ]
+      },
+      {
+        "name": "Smiths Detection",
+        "n_postings": 2,
+        "share": 0.044,
+        "posting_ids": [
+          "5996767200",
+          "5983734064"
+        ]
+      },
+      {
+        "name": "Target",
+        "n_postings": 2,
+        "share": 0.044,
+        "posting_ids": [
+          "6002220974",
+          "5987462482"
+        ]
+      },
+      {
+        "name": "WESCO",
+        "n_postings": 2,
+        "share": 0.044,
+        "posting_ids": [
+          "5973688210",
+          "5973090724"
+        ]
+      },
+      {
+        "name": "3M",
+        "n_postings": 1,
+        "share": 0.022,
+        "posting_ids": [
+          "5972595057"
+        ]
+      },
+      {
+        "name": "7-Eleven Global Solution Center – India",
+        "n_postings": 1,
+        "share": 0.022,
+        "posting_ids": [
+          "5994548741"
+        ]
+      },
+      {
+        "name": "Aditi Tech Consulting Private Limited",
+        "n_postings": 1,
+        "share": 0.022,
+        "posting_ids": [
+          "5972408749"
+        ]
+      },
+      {
+        "name": "Apna",
+        "n_postings": 1,
+        "share": 0.022,
+        "posting_ids": [
+          "5984617951"
+        ]
+      }
+    ],
+    "top5_employer_share": 0.244,
+    "work_mode_mix": {
+      "unknown": 43,
+      "onsite": 2
+    },
+    "seniority_mix": {
+      "unknown": 30,
+      "senior": 12,
+      "mid": 2,
+      "lead": 1
+    }
+  },
+  "salary": {
+    "currency": "INR",
+    "period": "annual",
+    "n_disclosed": 3,
+    "n_relevant": 45,
+    "disclosure_rate": 0.067,
+    "n_predicted_excluded": 0,
+    "n_single_bound": 0,
+    "n_invalid_range": 0,
+    "n_currency_excluded": 0,
+    "n_implausible": 0,
+    "quantile_method": "linear interpolation (statistics.quantiles, method='inclusive')",
+    "n_converted_hourly": 0,
+    "n_converted_daily": 0,
+    "n_converted_monthly": 0,
+    "n_outliers_removed": 0,
+    "p25": 1275000.0,
+    "median": 1450000.0,
+    "p75": 1525000.0,
+    "min": 1100000.0,
+    "max": 1600000.0,
+    "evidence_ids": [
+      "5997996462",
+      "5987233012",
+      "5964494066"
+    ],
+    "annual_by_id": {
+      "5997996462": 1450000.0,
+      "5987233012": 1600000.0,
+      "5964494066": 1100000.0
+    },
+    "note": null
+  },
+  "skills": [
+    {
+      "skill": "SQL",
+      "n_postings": 4,
+      "share": 0.089,
+      "denominator": 45,
+      "evidence_ids": [
+        "6000805227",
+        "5996767200",
+        "5983734064",
+        "5983333856"
+      ]
+    },
+    {
+      "skill": "Power BI",
+      "n_postings": 2,
+      "share": 0.044,
+      "denominator": 45,
+      "evidence_ids": [
+        "5996767200",
+        "5983734064"
+      ]
+    },
+    {
+      "skill": "Power Query",
+      "n_postings": 2,
+      "share": 0.044,
+      "denominator": 45,
+      "evidence_ids": [
+        "5983734064",
+        "5983333856"
+      ]
+    },
+    {
+      "skill": "Python",
+      "n_postings": 2,
+      "share": 0.044,
+      "denominator": 45,
+      "evidence_ids": [
+        "6000805227",
+        "5983333856"
+      ]
+    },
+    {
+      "skill": "Data Warehousing",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5984919007"
+      ]
+    },
+    {
+      "skill": "Databricks",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5972408749"
+      ]
+    },
+    {
+      "skill": "DAX",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5983734064"
+      ]
+    },
+    {
+      "skill": "ERP Cloud",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5990727962"
+      ]
+    },
+    {
+      "skill": "Nielsen Discover",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5983333856"
+      ]
+    },
+    {
+      "skill": "PL/SQL",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "6000805227"
+      ]
+    },
+    {
+      "skill": "Power Platform",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5988869388"
+      ]
+    },
+    {
+      "skill": "PySpark",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "6000805227"
+      ]
+    },
+    {
+      "skill": "Relational Databases",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5972370915"
+      ]
+    },
+    {
+      "skill": "SAP",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "5972408749"
+      ]
+    },
+    {
+      "skill": "SAS",
+      "n_postings": 1,
+      "share": 0.022,
+      "denominator": 45,
+      "evidence_ids": [
+        "6000805227"
+      ]
+    }
+  ],
+  "location_widened": false,
+  "n_with_facts": 45,
+  "failed_batches": 0
+}

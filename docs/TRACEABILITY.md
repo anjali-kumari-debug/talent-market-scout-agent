@@ -2,7 +2,7 @@
 
 Requirements are paraphrased from the assessment; the confidential document is not reproduced.
 Status: ✅ done and tested · 🟡 done, but a live or final artefact is still missing · ⏳ not done · ⏸ deferred.
-Last reviewed: 2026-12-13, against commit state with **287 offline tests passing** and **4/4 live smoke tests
+Last reviewed: 2026-12-13, against commit state with **291 offline tests passing** and **4/4 live smoke tests
 passing** (run earlier the same day).
 
 | # | Requirement (paraphrased) | Implementation | Evidence (tests / artefacts) | Status |
@@ -22,7 +22,7 @@ passing** (run earlier the same day).
 | R13 | Treat job descriptions as untrusted input | Data-not-instructions rules in prompts; postings wrapped and tags neutralised (`batching._neutralise`); forged or duplicate IDs dropped; all numbers computed in Python | `tests/unit/test_security.py`, `tests/integration/test_prompt_injection.py`, harness scenario "prompt injection" (mocked). Resistance of the real model is not measured live | 🟡 |
 | R14 | Keep secrets out of code, logs, artefacts and the repo | `.env` (gitignored); `config.redact_secrets` on errors and on every saved file; Adzuna `utm_*`/App ID stripped from posting URLs | `test_security.py`, URL-strip test in `test_adzuna_tool.py`, secret-scrub test in `test_p1_sample_traceability.py` | ✅ |
 | R15 | Public GitHub repo with README and `.env.example` | `README.md` (18 sections), `.env.example` | pushed to `origin/main` | ✅ |
-| R16 | Two sample runs: one clear request and one ambiguous request | `scripts/run_live.sh`, `python -m talent_scout ... --save samples/...` | Both ran live on 2026-12-13 (verified 252/252 numbers), then removed because posting links leaked the App ID. Must be regenerated after the fix; needs LLM credit | ⏳ |
+| R16 | Two sample runs: one clear request and one ambiguous request | `scripts/run_live.sh`, `python -m talent_scout ... --save samples/...` | `samples/clear_request/` and `samples/ambiguous_request/`, regenerated live on 2026-12-13 with cleaned links (Sonnet); `evals.verify_sample` 101/101 and 139/139; secret scan clean | ✅ |
 | R17 | One-page write-up, including failure modes | `docs/WRITEUP.md` (773 words; observed failure modes) | — | ✅ |
 | R18 | 2–3 minute demo | `docs/DEMO_SCRIPT.md` | Recording not made yet (best done after R16) | ⏳ |
 | R19 | Evaluation of agent behaviour | `evals/harness.py` (tests by area + 12 mocked scenarios + independent oracle), `evals/heldout.yaml`, `evals/verify_sample.py` | Offline: 12/12 scenarios, report in `evals/reports/`. Live harness started but stopped when LLM credit ran out: no live results reported | 🟡 |
@@ -34,6 +34,6 @@ passing** (run earlier the same day).
 | S6 | Long-term preferences (Store) | Not implemented: there is no authenticated user identity to scope memory to | — | ⏸ |
 
 ## Open items
-1. **R16:** regenerate both samples with the cleaned links, then run `python -m evals.verify_sample` on each. Blocked on LLM credit.
+1. **R16:** done (both samples regenerated and verified).
 2. **R18:** record the demo using `docs/DEMO_SCRIPT.md`, ideally after R16.
 3. **R19 / R13:** optional live harness run (dev + held-out cases), which would also measure real-model injection resistance. Blocked on LLM credit.

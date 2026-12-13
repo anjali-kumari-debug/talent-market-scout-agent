@@ -1,0 +1,367 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": "Bangalore shows steady demand for Data Analysts, with 45 relevant postings from 38 employers in the search window. 31% of postings were published in the last 7 days, and hiring is spread across many employers rather than concentrated in a few. Pay and work-mode data are sparse, so those signals are only directional.",
+  "insights": [
+    {
+      "id": "demand_volume",
+      "dimension": "demand",
+      "statement": "The search found 45 relevant postings from 38 employers, out of 195 listings available for the main search.",
+      "n_postings": 45,
+      "confidence": "High",
+      "confidence_reason": "45 postings",
+      "evidence_posting_ids": [
+        "6002220974",
+        "6002218969",
+        "6001461608",
+        "6001429083",
+        "6000805227"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002220974",
+          "url": "https://www.adzuna.in/details/6002220974"
+        },
+        {
+          "posting_id": "6002218969",
+          "url": "https://www.adzuna.in/details/6002218969"
+        },
+        {
+          "posting_id": "6001461608",
+          "url": "https://www.adzuna.in/details/6001461608"
+        },
+        {
+          "posting_id": "6001429083",
+          "url": "https://www.adzuna.in/details/6001429083"
+        },
+        {
+          "posting_id": "6000805227",
+          "url": "https://www.adzuna.in/details/6000805227"
+        }
+      ],
+      "facts": {
+        "relevant_postings": 45,
+        "distinct_employers": 38,
+        "total_available": 195
+      },
+      "labels": []
+    },
+    {
+      "id": "demand_recency",
+      "dimension": "demand",
+      "statement": "31% of postings (14) were published in the last 7 days, and the median posting age is 10.2 days.",
+      "n_postings": 45,
+      "confidence": "High",
+      "confidence_reason": "45 postings",
+      "evidence_posting_ids": [
+        "6002220974",
+        "6002218969",
+        "6001461608",
+        "6001429083",
+        "6000805227"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002220974",
+          "url": "https://www.adzuna.in/details/6002220974"
+        },
+        {
+          "posting_id": "6002218969",
+          "url": "https://www.adzuna.in/details/6002218969"
+        },
+        {
+          "posting_id": "6001461608",
+          "url": "https://www.adzuna.in/details/6001461608"
+        },
+        {
+          "posting_id": "6001429083",
+          "url": "https://www.adzuna.in/details/6001429083"
+        },
+        {
+          "posting_id": "6000805227",
+          "url": "https://www.adzuna.in/details/6000805227"
+        }
+      ],
+      "facts": {
+        "share_last_7_days_pct": 31,
+        "posted_last_7_days": 14,
+        "median_age_days": 10.2
+      },
+      "labels": []
+    },
+    {
+      "id": "demand_employers",
+      "dimension": "demand",
+      "statement": "Hiring is fragmented: Eurofins GSC IT DC leads with 3 postings, Cisco and Euromonitor have 2 each, and the top five employers account for 24% of postings.",
+      "n_postings": 45,
+      "confidence": "High",
+      "confidence_reason": "45 postings",
+      "evidence_posting_ids": [
+        "5988869393",
+        "5988869388",
+        "5969568911"
+      ],
+      "evidence": [
+        {
+          "posting_id": "5988869393",
+          "url": "https://www.adzuna.in/details/5988869393"
+        },
+        {
+          "posting_id": "5988869388",
+          "url": "https://www.adzuna.in/details/5988869388"
+        },
+        {
+          "posting_id": "5969568911",
+          "url": "https://www.adzuna.in/details/5969568911"
+        }
+      ],
+      "facts": {
+        "top5_share_pct": 24,
+        "employer_1_postings": 3,
+        "employer_2_postings": 2,
+        "employer_3_postings": 2
+      },
+      "labels": [
+        "Eurofins GSC IT DC",
+        "Cisco",
+        "Euromonitor"
+      ]
+    },
+    {
+      "id": "pay_range",
+      "dimension": "compensation",
+      "statement": "Early signal only: the 3 postings with pay show a median of 1,450,000 INR, with the middle 50% between 1,275,000 and 1,525,000 INR.",
+      "n_postings": 3,
+      "confidence": "Low",
+      "confidence_reason": "3 postings; only 7% of postings disclose pay",
+      "evidence_posting_ids": [
+        "5997996462",
+        "5987233012",
+        "5964494066"
+      ],
+      "evidence": [
+        {
+          "posting_id": "5997996462",
+          "url": "https://www.adzuna.in/details/5997996462"
+        },
+        {
+          "posting_id": "5987233012",
+          "url": "https://www.adzuna.in/details/5987233012"
+        },
+        {
+          "posting_id": "5964494066",
+          "url": "https://www.adzuna.in/details/5964494066"
+        }
+      ],
+      "facts": {
+        "median": 1450000,
+        "p25": 1275000,
+        "p75": 1525000,
+        "postings_with_pay": 3
+      },
+      "labels": []
+    },
+    {
+      "id": "pay_disclosure",
+      "dimension": "compensation",
+      "statement": "Only 7% of relevant postings (3 of 45) state pay, and 0 site-estimated salaries were excluded.",
+      "n_postings": 45,
+      "confidence": "High",
+      "confidence_reason": "45 postings",
+      "evidence_posting_ids": [
+        "5997996462",
+        "5987233012",
+        "5964494066"
+      ],
+      "evidence": [
+        {
+          "posting_id": "5997996462",
+          "url": "https://www.adzuna.in/details/5997996462"
+        },
+        {
+          "posting_id": "5987233012",
+          "url": "https://www.adzuna.in/details/5987233012"
+        },
+        {
+          "posting_id": "5964494066",
+          "url": "https://www.adzuna.in/details/5964494066"
+        }
+      ],
+      "facts": {
+        "disclosure_pct": 7,
+        "postings_with_pay": 3,
+        "relevant_postings": 45,
+        "predicted_excluded": 0
+      },
+      "labels": []
+    },
+    {
+      "id": "skills_top",
+      "dimension": "skills",
+      "statement": "SQL is the most requested skill at 9% of postings (4), followed by Power BI and Power Query at 4% each (2 postings each).",
+      "n_postings": 45,
+      "confidence": "High",
+      "confidence_reason": "45 postings",
+      "evidence_posting_ids": [
+        "6000805227",
+        "5996767200",
+        "5983734064",
+        "5983333856"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6000805227",
+          "url": "https://www.adzuna.in/details/6000805227"
+        },
+        {
+          "posting_id": "5996767200",
+          "url": "https://www.adzuna.in/details/5996767200"
+        },
+        {
+          "posting_id": "5983734064",
+          "url": "https://www.adzuna.in/details/5983734064"
+        },
+        {
+          "posting_id": "5983333856",
+          "url": "https://www.adzuna.in/details/5983333856"
+        }
+      ],
+      "facts": {
+        "skill_1_pct": 9,
+        "skill_2_pct": 4,
+        "skill_3_pct": 4,
+        "skill_1_postings": 4,
+        "skill_2_postings": 2,
+        "skill_3_postings": 2
+      },
+      "labels": [
+        "SQL",
+        "Power BI",
+        "Power Query"
+      ]
+    },
+    {
+      "id": "work_mode",
+      "dimension": "demand",
+      "statement": "With limited data, only 2 postings state a work mode, and 100% of those are onsite.",
+      "n_postings": 2,
+      "confidence": "Low",
+      "confidence_reason": "2 postings",
+      "evidence_posting_ids": [
+        "6002220974",
+        "6002218969",
+        "6001461608",
+        "6001429083",
+        "6000805227"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002220974",
+          "url": "https://www.adzuna.in/details/6002220974"
+        },
+        {
+          "posting_id": "6002218969",
+          "url": "https://www.adzuna.in/details/6002218969"
+        },
+        {
+          "posting_id": "6001461608",
+          "url": "https://www.adzuna.in/details/6001461608"
+        },
+        {
+          "posting_id": "6001429083",
+          "url": "https://www.adzuna.in/details/6001429083"
+        },
+        {
+          "posting_id": "6000805227",
+          "url": "https://www.adzuna.in/details/6000805227"
+        }
+      ],
+      "facts": {
+        "postings_stating_mode": 2,
+        "share_pct": 100
+      },
+      "labels": []
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "note": null,
+    "salary_band": {
+      "low": 1275000.0,
+      "high": 1525000.0,
+      "currency": "INR",
+      "period": "annual",
+      "basis": "P25-P75 of 3 postings that disclose pay",
+      "n_postings": 3,
+      "confidence": "Low",
+      "caveat": "Low confidence: based on only 3 postings with stated pay (3 postings; only 7% of postings disclose pay); directional only, not a firm band."
+    },
+    "salary_band_note": null,
+    "top_skills": [
+      "SQL",
+      "Power BI",
+      "Power Query",
+      "Python",
+      "Data Warehousing"
+    ]
+  },
+  "outlook": {
+    "rating": "Competitive",
+    "reason": "Competitive: 38 distinct employers hiring and about 51 relevant listings estimated in the market (195 listed x 26% relevant in our sample) (score 3/6).",
+    "signals": [
+      "about 51 relevant listings estimated in the market (195 listed x 26% relevant in our sample) (+1)",
+      "38 distinct employers hiring (+2)",
+      "31% posted in the last 7 days (+0)",
+      "29% of roles are senior or lead (+0)",
+      "Demand-side proxy: job postings show employer demand, not how much talent is available."
+    ],
+    "score": 3,
+    "confidence": "High",
+    "provisional": false,
+    "caveat": null
+  },
+  "run_notes": {
+    "questions_and_answers": [],
+    "search_queries": [
+      "Data Analyst | Bangalore | in | 30d | 2p | -intern -> ok, 100 postings",
+      "Business Data Analyst | Bangalore | in | 30d | 1p | -intern -> ok, 50 postings",
+      "Analytics Analyst | Bangalore | in | 30d | 1p | -intern -> ok, 50 postings",
+      "Senior Data Analyst | Bangalore | in | 30d | 1p | -intern -> ok, 18 postings"
+    ],
+    "postings_fetched_unique": 171,
+    "postings_title_match": 95,
+    "postings_analysed": 95,
+    "postings_relevant": 45,
+    "batches": 3,
+    "failed_batches": 0,
+    "broaden_retries": 0,
+    "search_funnel": {
+      "raw_fetched": 218,
+      "wrong_country_excluded": 0,
+      "outside_location_excluded": 0,
+      "duplicates_removed": 47,
+      "unique": 171,
+      "title_mismatch": 76,
+      "seniority_mismatch": 0,
+      "title_relevant": 95
+    },
+    "llm_irrelevant": 50,
+    "extraction_audit": {
+      "unsupported_skills": 1,
+      "unsupported_pay_period_cleared": 1
+    },
+    "wording": "llm",
+    "assumptions": [],
+    "limitations": [
+      "Job postings and salary data: the Adzuna API (https://www.adzuna.com).",
+      "Demand-side proxy: job postings show employer demand, not how much talent is available.",
+      "Confidence tags (High/Medium/Low) are rule-based labels from sample size and data quality, not calibrated statistical probabilities.",
+      "Adzuna returns description snippets, so skill counts are lower bounds.",
+      "Pay statistics exclude Adzuna's predicted salaries and use only employer-stated pay."
+    ],
+    "warnings": [],
+    "errors": [],
+    "model": "anthropic:claude-sonnet-5-5",
+    "generated_at": "2026-12-13T14:49:06+00:00"
+  }
+}

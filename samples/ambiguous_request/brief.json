@@ -1,0 +1,415 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin, Texas",
+  "summary": "Austin shows active demand for Software Engineers, with 160 relevant postings from 77 employers in the search window. Hiring is fresh, with 48% of postings published in the last 7 days, and the top five employers account for 33% of postings. Only 21% of postings state pay, but those that do show a median of 169,050 USD.",
+  "insights": [
+    {
+      "id": "demand_volume",
+      "dimension": "demand",
+      "statement": "The search found 160 relevant postings from 77 employers, out of about 1,004 listings returned for the main search.",
+      "n_postings": 160,
+      "confidence": "High",
+      "confidence_reason": "160 postings",
+      "evidence_posting_ids": [
+        "6002542882",
+        "6002497719",
+        "6002350218",
+        "6001439415",
+        "6001430944"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002542882",
+          "url": "https://www.adzuna.com/details/6002542882"
+        },
+        {
+          "posting_id": "6002497719",
+          "url": "https://www.adzuna.com/land/ad/6002497719?se=2HC3zgn38RGj6o5JssM-ew&v=63AE89B7F90ECC89A7F92DD842272DF56F9BB467"
+        },
+        {
+          "posting_id": "6002350218",
+          "url": "https://www.adzuna.com/land/ad/6002350218?se=iK580An38RGj6o5JssM-ew&v=9EF3DAAC131D16F06323A113A522221554D7D930"
+        },
+        {
+          "posting_id": "6001439415",
+          "url": "https://www.adzuna.com/details/6001439415"
+        },
+        {
+          "posting_id": "6001430944",
+          "url": "https://www.adzuna.com/details/6001430944"
+        }
+      ],
+      "facts": {
+        "relevant_postings": 160,
+        "distinct_employers": 77,
+        "total_available": 1004
+      },
+      "labels": []
+    },
+    {
+      "id": "demand_recency",
+      "dimension": "demand",
+      "statement": "48% of postings (77 of them) were published in the last 7 days, with a median posting age of 7.3 days.",
+      "n_postings": 160,
+      "confidence": "High",
+      "confidence_reason": "160 postings",
+      "evidence_posting_ids": [
+        "6002542882",
+        "6002497719",
+        "6002350218",
+        "6001439415",
+        "6001430944"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002542882",
+          "url": "https://www.adzuna.com/details/6002542882"
+        },
+        {
+          "posting_id": "6002497719",
+          "url": "https://www.adzuna.com/land/ad/6002497719?se=2HC3zgn38RGj6o5JssM-ew&v=63AE89B7F90ECC89A7F92DD842272DF56F9BB467"
+        },
+        {
+          "posting_id": "6002350218",
+          "url": "https://www.adzuna.com/land/ad/6002350218?se=iK580An38RGj6o5JssM-ew&v=9EF3DAAC131D16F06323A113A522221554D7D930"
+        },
+        {
+          "posting_id": "6001439415",
+          "url": "https://www.adzuna.com/details/6001439415"
+        },
+        {
+          "posting_id": "6001430944",
+          "url": "https://www.adzuna.com/details/6001430944"
+        }
+      ],
+      "facts": {
+        "share_last_7_days_pct": 48,
+        "posted_last_7_days": 77,
+        "median_age_days": 7.3
+      },
+      "labels": []
+    },
+    {
+      "id": "demand_employers",
+      "dimension": "demand",
+      "statement": "Oracle (21 postings), Elastic (12) and Amazon (10) lead hiring, and the top five employers account for 33% of postings.",
+      "n_postings": 160,
+      "confidence": "High",
+      "confidence_reason": "160 postings",
+      "evidence_posting_ids": [
+        "6002497719",
+        "6001012042",
+        "6000949844",
+        "6000390924",
+        "6000390895"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002497719",
+          "url": "https://www.adzuna.com/land/ad/6002497719?se=2HC3zgn38RGj6o5JssM-ew&v=63AE89B7F90ECC89A7F92DD842272DF56F9BB467"
+        },
+        {
+          "posting_id": "6001012042",
+          "url": "https://www.adzuna.com/details/6001012042"
+        },
+        {
+          "posting_id": "6000949844",
+          "url": "https://www.adzuna.com/details/6000949844"
+        },
+        {
+          "posting_id": "6000390924",
+          "url": "https://www.adzuna.com/land/ad/6000390924?se=eGFXywn38RGtX7yeciEipw&v=610BFEC149054D3406B2FDDEB7682F532A717059"
+        },
+        {
+          "posting_id": "6000390895",
+          "url": "https://www.adzuna.com/land/ad/6000390895?se=2HC3zgn38RGj6o5JssM-ew&v=E69EB4DE40DF8ABD1C7D8586F97FF66826FB2321"
+        }
+      ],
+      "facts": {
+        "top5_share_pct": 33,
+        "employer_1_postings": 21,
+        "employer_2_postings": 12,
+        "employer_3_postings": 10
+      },
+      "labels": [
+        "Oracle",
+        "Elastic",
+        "Amazon"
+      ]
+    },
+    {
+      "id": "pay_range",
+      "dimension": "compensation",
+      "statement": "Across 34 postings with advertised annual pay, the median is 169,050 USD, with the middle 50% between 130,462 and 172,275 USD.",
+      "n_postings": 34,
+      "confidence": "High",
+      "confidence_reason": "34 postings",
+      "evidence_posting_ids": [
+        "6002350218",
+        "6001303317",
+        "6001190820",
+        "6001012042",
+        "6000995570"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002350218",
+          "url": "https://www.adzuna.com/land/ad/6002350218?se=iK580An38RGj6o5JssM-ew&v=9EF3DAAC131D16F06323A113A522221554D7D930"
+        },
+        {
+          "posting_id": "6001303317",
+          "url": "https://www.adzuna.com/land/ad/6001303317?se=iK580An38RGj6o5JssM-ew&v=86FABFF629AA804533A5C7959BCBEE1ED87EC64F"
+        },
+        {
+          "posting_id": "6001190820",
+          "url": "https://www.adzuna.com/land/ad/6001190820?se=2HC3zgn38RGj6o5JssM-ew&v=11FE1CA2582CCD1A0BA0B5B869F8FEC3ACF6D129"
+        },
+        {
+          "posting_id": "6001012042",
+          "url": "https://www.adzuna.com/details/6001012042"
+        },
+        {
+          "posting_id": "6000995570",
+          "url": "https://www.adzuna.com/details/6000995570"
+        }
+      ],
+      "facts": {
+        "median": 169050,
+        "p25": 130462,
+        "p75": 172275,
+        "postings_with_pay": 34
+      },
+      "labels": []
+    },
+    {
+      "id": "pay_disclosure",
+      "dimension": "compensation",
+      "statement": "Only 21% of relevant postings (34 of 160) state pay, and 125 site-estimated salaries were excluded from the analysis.",
+      "n_postings": 160,
+      "confidence": "High",
+      "confidence_reason": "160 postings",
+      "evidence_posting_ids": [
+        "6002350218",
+        "6001303317",
+        "6001190820",
+        "6001012042",
+        "6000995570"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002350218",
+          "url": "https://www.adzuna.com/land/ad/6002350218?se=iK580An38RGj6o5JssM-ew&v=9EF3DAAC131D16F06323A113A522221554D7D930"
+        },
+        {
+          "posting_id": "6001303317",
+          "url": "https://www.adzuna.com/land/ad/6001303317?se=iK580An38RGj6o5JssM-ew&v=86FABFF629AA804533A5C7959BCBEE1ED87EC64F"
+        },
+        {
+          "posting_id": "6001190820",
+          "url": "https://www.adzuna.com/land/ad/6001190820?se=2HC3zgn38RGj6o5JssM-ew&v=11FE1CA2582CCD1A0BA0B5B869F8FEC3ACF6D129"
+        },
+        {
+          "posting_id": "6001012042",
+          "url": "https://www.adzuna.com/details/6001012042"
+        },
+        {
+          "posting_id": "6000995570",
+          "url": "https://www.adzuna.com/details/6000995570"
+        }
+      ],
+      "facts": {
+        "disclosure_pct": 21,
+        "postings_with_pay": 34,
+        "relevant_postings": 160,
+        "predicted_excluded": 125
+      },
+      "labels": []
+    },
+    {
+      "id": "skills_top",
+      "dimension": "skills",
+      "statement": "The most requested skills are Java (5% of postings), C++ (4%) and Linux (4%), though no single skill dominates.",
+      "n_postings": 160,
+      "confidence": "High",
+      "confidence_reason": "160 postings",
+      "evidence_posting_ids": [
+        "5999247465",
+        "5998545109",
+        "5996234281",
+        "5991317895",
+        "5991300544"
+      ],
+      "evidence": [
+        {
+          "posting_id": "5999247465",
+          "url": "https://www.adzuna.com/details/5999247465"
+        },
+        {
+          "posting_id": "5998545109",
+          "url": "https://www.adzuna.com/land/ad/5998545109?se=eGFXywn38RGtX7yeciEipw&v=9F93169D2C364D520E2ED1E51BEB7B9E462D46C0"
+        },
+        {
+          "posting_id": "5996234281",
+          "url": "https://www.adzuna.com/land/ad/5996234281?se=eGFXywn38RGtX7yeciEipw&v=6B23EBF7B3E6CA10ED4D4CC0117ACDF812452A3F"
+        },
+        {
+          "posting_id": "5991317895",
+          "url": "https://www.adzuna.com/details/5991317895"
+        },
+        {
+          "posting_id": "5991300544",
+          "url": "https://www.adzuna.com/land/ad/5991300544?se=eGFXywn38RGtX7yeciEipw&v=01EA821FD4F5CDBABC425E8D96E3AE8419576541"
+        }
+      ],
+      "facts": {
+        "skill_1_pct": 5,
+        "skill_2_pct": 4,
+        "skill_3_pct": 4,
+        "skill_1_postings": 8,
+        "skill_2_postings": 7,
+        "skill_3_postings": 6
+      },
+      "labels": [
+        "Java",
+        "C++",
+        "Linux"
+      ]
+    },
+    {
+      "id": "work_mode",
+      "dimension": "demand",
+      "statement": "Of the 30 postings that state a work mode, 40% are onsite.",
+      "n_postings": 30,
+      "confidence": "High",
+      "confidence_reason": "30 postings",
+      "evidence_posting_ids": [
+        "6002542882",
+        "6002497719",
+        "6002350218",
+        "6001439415",
+        "6001430944"
+      ],
+      "evidence": [
+        {
+          "posting_id": "6002542882",
+          "url": "https://www.adzuna.com/details/6002542882"
+        },
+        {
+          "posting_id": "6002497719",
+          "url": "https://www.adzuna.com/land/ad/6002497719?se=2HC3zgn38RGj6o5JssM-ew&v=63AE89B7F90ECC89A7F92DD842272DF56F9BB467"
+        },
+        {
+          "posting_id": "6002350218",
+          "url": "https://www.adzuna.com/land/ad/6002350218?se=iK580An38RGj6o5JssM-ew&v=9EF3DAAC131D16F06323A113A522221554D7D930"
+        },
+        {
+          "posting_id": "6001439415",
+          "url": "https://www.adzuna.com/details/6001439415"
+        },
+        {
+          "posting_id": "6001430944",
+          "url": "https://www.adzuna.com/details/6001430944"
+        }
+      ],
+      "facts": {
+        "postings_stating_mode": 30,
+        "share_pct": 40
+      },
+      "labels": []
+    }
+  ],
+  "recommendations": {
+    "job_title": "Software Engineer",
+    "note": null,
+    "salary_band": {
+      "low": 130462.0,
+      "high": 172275.0,
+      "currency": "USD",
+      "period": "annual",
+      "basis": "P25-P75 of 34 postings that disclose pay",
+      "n_postings": 34,
+      "confidence": "High",
+      "caveat": null
+    },
+    "salary_band_note": null,
+    "top_skills": [
+      "Java",
+      "C++",
+      "Linux",
+      "Python",
+      ".NET"
+    ]
+  },
+  "outlook": {
+    "rating": "Hard to fill",
+    "reason": "Hard to fill: about 667 relevant listings estimated in the market (1,004 listed x 66% relevant in our sample) and 77 distinct employers hiring (score 6/6).",
+    "signals": [
+      "about 667 relevant listings estimated in the market (1,004 listed x 66% relevant in our sample) (+2)",
+      "77 distinct employers hiring (+2)",
+      "48% posted in the last 7 days (+1)",
+      "54% of roles are senior or lead (+1)",
+      "Demand-side proxy: job postings show employer demand, not how much talent is available."
+    ],
+    "score": 6,
+    "confidence": "High",
+    "provisional": false,
+    "caveat": null
+  },
+  "run_notes": {
+    "questions_and_answers": [
+      {
+        "question": "Which kind of engineer: software, civil, mechanical, electrical, or something else?",
+        "answer": "Software engineer",
+        "status": "ok",
+        "issue": ""
+      },
+      {
+        "question": "Do you want to search all of Texas, or a specific city or metro such as Austin, Houston, Dallas-Fort Worth or San Antonio?",
+        "answer": "Austin, Texas",
+        "status": "ok",
+        "issue": ""
+      }
+    ],
+    "search_queries": [
+      "Software Engineer | Austin, Texas | us | 30d | 2p | -intern -> ok, 100 postings",
+      "Software Developer | Austin, Texas | us | 30d | 2p | -intern -> ok, 100 postings",
+      "Application Developer | Austin, Texas | us | 30d | 1p | -intern -> ok, 50 postings",
+      "Backend Software Engineer | Austin, Texas | us | 30d | 1p | -intern -> ok, 16 postings"
+    ],
+    "postings_fetched_unique": 241,
+    "postings_title_match": 172,
+    "postings_analysed": 172,
+    "postings_relevant": 160,
+    "batches": 5,
+    "failed_batches": 0,
+    "broaden_retries": 0,
+    "search_funnel": {
+      "raw_fetched": 266,
+      "wrong_country_excluded": 0,
+      "outside_location_excluded": 0,
+      "duplicates_removed": 25,
+      "unique": 241,
+      "title_mismatch": 69,
+      "seniority_mismatch": 0,
+      "title_relevant": 172
+    },
+    "llm_irrelevant": 12,
+    "extraction_audit": {
+      "unsupported_skills": 2,
+      "inferred_work_mode_cleared": 3
+    },
+    "wording": "llm",
+    "assumptions": [],
+    "limitations": [
+      "Job postings and salary data: the Adzuna API (https://www.adzuna.com).",
+      "Demand-side proxy: job postings show employer demand, not how much talent is available.",
+      "Confidence tags (High/Medium/Low) are rule-based labels from sample size and data quality, not calibrated statistical probabilities.",
+      "Adzuna returns description snippets, so skill counts are lower bounds.",
+      "Pay statistics exclude Adzuna's predicted salaries and use only employer-stated pay."
+    ],
+    "warnings": [],
+    "errors": [],
+    "model": "anthropic:claude-sonnet-5-5",
+    "generated_at": "2026-12-13T15:28:54+00:00"
+  }
+}

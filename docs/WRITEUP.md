@@ -46,7 +46,7 @@ of crashing.
 
 ## Failure modes (observed, honest)
 - **Thin pay evidence.**
-  - Bangalore: only 3–4 of 72 relevant postings stated pay (4–6%), and Adzuna's predicted salaries are excluded.
+  - Bangalore: only 3 of 45 relevant postings in the final sample stated pay (7%), and Adzuna's predicted salaries are excluded.
   - The pay insight and band are therefore Low confidence and directional. The original band had no warning;
     now it carries one.
 - **Skill counts are low.**
@@ -67,7 +67,7 @@ of crashing.
 - **Running out of LLM credit** turned every batch into a failure. The run still finished, with labelled
   template wording and recorded errors. The result was not a usable brief.
 - **Not measured:** real-model clarification accuracy and injection resistance across many requests. The live
-  evaluation (11 dev and 8 held-out cases) did not complete. The 287 offline tests and 12 mocked scenarios prove
+  evaluation (11 dev and 8 held-out cases) did not complete. The 291 offline tests and 12 mocked scenarios prove
   the plumbing and arithmetic, not the model's judgement.
 
 ## What's next

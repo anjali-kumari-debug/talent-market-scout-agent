@@ -235,22 +235,32 @@ Each folder contains:
 - `postings.json`: every analysed posting's ID, title, company, location, date, stated salary, Adzuna link,
   relevance and skills. Description text is not stored.
 
-**Current status (honest).** Both requests were run against the live APIs on 2026-12-13:
-- *Data Analyst, Bangalore:*
-  - no pause; 4 searches chosen by the model;
-  - 72 relevant postings from 53 employers;
-  - only 3–4 postings stated pay, so the pay findings were tagged Low.
-- *Engineer, Texas:*
-  - paused and asked which kind of engineer, and whether to search the whole state or a city;
-  - after "Software engineer" and "Austin, Texas" it resumed on the same thread;
-  - 186 relevant postings from 98 employers.
-- On the regenerated versions, `evals.verify_sample` re-derived **252 of 252** checked numbers from the saved
-  postings.
+**Results (live runs on 2026-12-13, model `anthropic:claude-sonnet-5-5`).**
 
-Those folders were then **removed** because Adzuna's posting links carried the App ID in a tracking parameter.
-The links are now cleaned, and a regression test covers this. The final samples will be regenerated with
-`scripts/run_live.sh`. Until they are, `samples/` may be empty or incomplete. Check the git history for the
-current state.
+*Data Analyst, Bangalore* (`samples/clear_request/`):
+- no pause; the model chose 4 searches; ran in about 45 seconds;
+- funnel: 218 fetched → 171 unique → 95 title-matched → **45 relevant**, from 38 employers;
+- outlook: Competitive (High confidence);
+- pay: only 3 postings (7%) stated pay, so the INR band is tagged **Low confidence** and flagged as
+  directional only;
+- `evals.verify_sample`: **101 of 101** numbers re-derived from the saved postings.
+
+*Engineer, Texas* (`samples/ambiguous_request/`):
+- the agent **paused** and asked which kind of engineer, and whether to search all of Texas or one city;
+- answers "Software engineer" and "Austin, Texas" resumed the **same thread**;
+- funnel: 266 fetched → 241 unique → 172 analysed in 5 parallel batches → **160 relevant**, from 77 employers;
+- pay: 34 postings (21%) stated pay; band 130,462–172,275 USD (P25–P75, High confidence), median 169,050 USD;
+- outlook: Hard to fill (High confidence);
+- `evals.verify_sample`: **139 of 139** numbers re-derived.
+
+Notes:
+- An earlier Opus run of the Bangalore request found 72 relevant postings, against 45 here. Sonnet judged more
+  postings off-role, so relevance depends on the model.
+- Checking the Austin sample exposed a checker defect, not an agent defect. The agent reports pay quartiles in
+  whole currency units, but the checker compared to 2 decimals, so a true P25 of 130,462.5 was flagged against
+  the reported 130,462. The checker now compares at the agent's precision, and regression tests cover both a
+  half-unit quartile and a genuinely wrong one.
+- All saved files pass a secret scan, and posting links contain no tracking parameters.
 
 ## 12. Evidence grounding and confidence methodology
 - **Numbers come from code.** `compute_stats` produces every figure.
@@ -340,10 +350,10 @@ Measured on 2026-12-13.
 
 | What | Result |
 |---|---|
-| Offline test suite (`pytest`) | **287 passed, 0 failed** (4 live tests deselected) |
+| Offline test suite (`pytest`) | **291 passed, 0 failed** (4 live tests deselected) |
 | Offline harness (`python -m evals.harness`), 12 mocked scenarios | **12/12 passed** |
 | Live smoke tests (`pytest -m live`) | **4/4 passed**: real Adzuna fields and pagination, real structured output, the real model choosing `search_jobs` with the plan's arguments |
-| Sample re-derivation (`evals.verify_sample`) on two live runs | **252/252** checks |
+| Sample re-derivation (`evals.verify_sample`) on the two final samples (Sonnet) | **101/101** and **139/139** checks |
 | Live harness on the dev and held-out cases | **Not completed.** The run was stopped when the Anthropic credit ran out; no results are reported. |
 
 The offline harness scenarios:

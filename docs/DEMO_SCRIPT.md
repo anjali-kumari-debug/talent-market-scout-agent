@@ -43,7 +43,7 @@ every number, so every figure traces back to postings."
 ## 2:20–2:50: Reliability
 - "Numbers come from code. A guard rejects any LLM sentence that contains a number not in its evidence, and
   falls back to a template."
-- "287 offline tests with a fake LLM and mocked Adzuna, plus an evaluation harness with 12 failure scenarios,
+- "291 offline tests with a fake LLM and mocked Adzuna, plus an evaluation harness with 12 failure scenarios,
   checked against an independent oracle. A checker re-derives every number in a saved sample from its
   postings."
 - One honest limitation: Adzuna descriptions are snippets, so skill counts are lower bounds. The outlook is a

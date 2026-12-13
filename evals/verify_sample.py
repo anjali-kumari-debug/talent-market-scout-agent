@@ -59,11 +59,13 @@ def verify(folder: str | Path) -> tuple[list[str], int]:
         check(f"pay value for posting {pid} traces to its stated salary", True, ok)
     values = sorted(used.values())
     if values:
-        check("salary.median", s["median"], round(statistics.median(values), 2))
+        # The agent reports pay statistics in whole currency units (round(), salary.py), so the
+        # checker recomputes them independently and compares at that same precision.
+        check("salary.median", s["median"], round(statistics.median(values)))
         if len(values) >= 2:
             q = statistics.quantiles(values, n=4, method="inclusive")
-            check("salary.p25", s["p25"], round(q[0], 2))
-            check("salary.p75", s["p75"], round(q[2], 2))
+            check("salary.p25", s["p25"], round(q[0]))
+            check("salary.p75", s["p75"], round(q[2]))
     check("salary.n_predicted_excluded", s["n_predicted_excluded"],
           sum(1 for r in relevant if r["salary_is_predicted"] and (r["salary_min"] or r["salary_max"])))
     band = brief["recommendations"].get("salary_band")

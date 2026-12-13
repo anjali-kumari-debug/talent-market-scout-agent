@@ -1,0 +1,135 @@
+{
+  "request": "Engineer, Texas",
+  "thread_id": "52d4759e-e277-445a-9807-d505fdbd5c03",
+  "started_at": "2026-12-13T14:49:28+00:00",
+  "finished_at": "2026-12-13T15:28:54+00:00",
+  "model": "anthropic:claude-sonnet-5-5",
+  "source": {
+    "provider": "Adzuna",
+    "endpoint": "https://api.adzuna.com/v1/api/jobs/{country}/search/{page} (credentials omitted)",
+    "attribution": "Job postings and salary data: the Adzuna API (https://www.adzuna.com).",
+    "stored_evidence": "Posting ID, title, company, location, date, stated salary, Adzuna link. Description text is not stored."
+  },
+  "search_plan": {
+    "title_variants": [
+      "Software Engineer",
+      "Software Developer",
+      "Application Developer",
+      "Backend Software Engineer"
+    ],
+    "where": "Austin, Texas",
+    "country_code": "us",
+    "max_days_old": 30,
+    "target_postings": 200,
+    "exclude_terms": [
+      "intern"
+    ],
+    "rationale": "Software Engineer is a very common role in the Austin tech market, so a larger posting target over the last 30 days with close synonyms gives good coverage while excluding internships."
+  },
+  "search_attempts": [
+    {
+      "tool_call_id": "toolu_01JVzSAku1eVaBJS1NPNsdok",
+      "attempt": 0,
+      "what": "Software Engineer",
+      "where": "Austin, Texas",
+      "country": "us",
+      "max_days_old": 30,
+      "pages": 2,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 100,
+      "total_available": 1004,
+      "duration_s": 6.45,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_01HsHvvjvWQA2P6xL4hpfZJy",
+      "attempt": 0,
+      "what": "Software Developer",
+      "where": "Austin, Texas",
+      "country": "us",
+      "max_days_old": 30,
+      "pages": 2,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 100,
+      "total_available": 903,
+      "duration_s": 5.06,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_016Gnkho9R6jRdEWL5H629Lb",
+      "attempt": 0,
+      "what": "Application Developer",
+      "where": "Austin, Texas",
+      "country": "us",
+      "max_days_old": 30,
+      "pages": 1,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 50,
+      "total_available": 603,
+      "duration_s": 2.48,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_012naz4HnV9qG2GgMr4hyE5E",
+      "attempt": 0,
+      "what": "Backend Software Engineer",
+      "where": "Austin, Texas",
+      "country": "us",
+      "max_days_old": 30,
+      "pages": 1,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 16,
+      "total_available": 16,
+      "duration_s": 1.27,
+      "error": ""
+    }
+  ],
+  "broaden_retries": 0,
+  "counts": {
+    "fetched_unique": 241,
+    "title_match": 172,
+    "analysed": 172,
+    "relevant": 160,
+    "batches": 5,
+    "failed_batches": 0,
+    "funnel": {
+      "raw_fetched": 266,
+      "wrong_country_excluded": 0,
+      "outside_location_excluded": 0,
+      "duplicates_removed": 25,
+      "unique": 241,
+      "title_mismatch": 69,
+      "seniority_mismatch": 0,
+      "title_relevant": 172
+    }
+  },
+  "questions_and_answers": [
+    {
+      "question": "Which kind of engineer: software, civil, mechanical, electrical, or something else?",
+      "answer": "Software engineer",
+      "status": "ok",
+      "issue": ""
+    },
+    {
+      "question": "Do you want to search all of Texas, or a specific city or metro such as Austin, Houston, Dallas-Fort Worth or San Antonio?",
+      "answer": "Austin, Texas",
+      "status": "ok",
+      "issue": ""
+    }
+  ],
+  "assumptions": [],
+  "warnings": [],
+  "errors": []
+}

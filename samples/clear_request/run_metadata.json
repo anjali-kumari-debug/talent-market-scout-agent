@@ -1,0 +1,122 @@
+{
+  "request": "Data Analyst, Bangalore",
+  "thread_id": "e55d6a92-e15d-47b1-a17f-530de456a7f7",
+  "started_at": "2026-12-13T14:48:21+00:00",
+  "finished_at": "2026-12-13T14:49:06+00:00",
+  "model": "anthropic:claude-sonnet-5-5",
+  "source": {
+    "provider": "Adzuna",
+    "endpoint": "https://api.adzuna.com/v1/api/jobs/{country}/search/{page} (credentials omitted)",
+    "attribution": "Job postings and salary data: the Adzuna API (https://www.adzuna.com).",
+    "stored_evidence": "Posting ID, title, company, location, date, stated salary, Adzuna link. Description text is not stored."
+  },
+  "search_plan": {
+    "title_variants": [
+      "Data Analyst",
+      "Business Data Analyst",
+      "Analytics Analyst",
+      "Senior Data Analyst"
+    ],
+    "where": "Bangalore",
+    "country_code": "in",
+    "max_days_old": 30,
+    "target_postings": 150,
+    "exclude_terms": [
+      "intern"
+    ],
+    "rationale": "Data Analyst is a very common role in Bangalore's large tech market, so a 30-day window with a somewhat higher posting target and close title synonyms captures the market, while excluding internships that are off-target."
+  },
+  "search_attempts": [
+    {
+      "tool_call_id": "toolu_01BBmBHaBwewZtNAvjskhbJH",
+      "attempt": 0,
+      "what": "Data Analyst",
+      "where": "Bangalore",
+      "country": "in",
+      "max_days_old": 30,
+      "pages": 2,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 100,
+      "total_available": 195,
+      "duration_s": 4.04,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_013pRxhafkSAfrvLbftRTdtM",
+      "attempt": 0,
+      "what": "Business Data Analyst",
+      "where": "Bangalore",
+      "country": "in",
+      "max_days_old": 30,
+      "pages": 1,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 50,
+      "total_available": 53,
+      "duration_s": 1.03,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_016hd81PaVrg9YA2v7tpydPe",
+      "attempt": 0,
+      "what": "Analytics Analyst",
+      "where": "Bangalore",
+      "country": "in",
+      "max_days_old": 30,
+      "pages": 1,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 50,
+      "total_available": 70,
+      "duration_s": 1.4,
+      "error": ""
+    },
+    {
+      "tool_call_id": "toolu_01SzcJr6WHdip936ENt2UtbK",
+      "attempt": 0,
+      "what": "Senior Data Analyst",
+      "where": "Bangalore",
+      "country": "in",
+      "max_days_old": 30,
+      "pages": 1,
+      "exclude_terms": [
+        "intern"
+      ],
+      "status": "ok",
+      "n_results": 18,
+      "total_available": 18,
+      "duration_s": 0.53,
+      "error": ""
+    }
+  ],
+  "broaden_retries": 0,
+  "counts": {
+    "fetched_unique": 171,
+    "title_match": 95,
+    "analysed": 95,
+    "relevant": 45,
+    "batches": 3,
+    "failed_batches": 0,
+    "funnel": {
+      "raw_fetched": 218,
+      "wrong_country_excluded": 0,
+      "outside_location_excluded": 0,
+      "duplicates_removed": 47,
+      "unique": 171,
+      "title_mismatch": 76,
+      "seniority_mismatch": 0,
+      "title_relevant": 95
+    }
+  },
+  "questions_and_answers": [],
+  "assumptions": [],
+  "warnings": [],
+  "errors": []
+}

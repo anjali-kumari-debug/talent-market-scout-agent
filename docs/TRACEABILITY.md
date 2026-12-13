@@ -1,36 +1,39 @@
 # Requirement traceability matrix
 
 Requirements are paraphrased from the assessment; the confidential document is not reproduced.
-Status: ✅ done and tested offline · 🟡 partly done or untested live · ⏳ not done.
-Last reviewed: 2026-12-13. No live API run has happened yet, so nothing is marked as verified against real data.
+Status: ✅ done and tested · 🟡 done, but a live or final artefact is still missing · ⏳ not done · ⏸ deferred.
+Last reviewed: 2026-12-13, against commit state with **287 offline tests passing** and **4/4 live smoke tests
+passing** (run earlier the same day).
 
 | # | Requirement (paraphrased) | Implementation | Evidence (tests / artefacts) | Status |
 |---|---|---|---|---|
-| R1 | Build the agent as a LangGraph state graph using LangChain | `talent_scout/graph.py`, `talent_scout/state.py` | `tests/integration/test_graph_flow.py` | ✅ |
-| R2 | Ask clarifying questions for vague requests, pause, and resume with the user's answers | `nodes/clarify.py` (`ask_user` uses `interrupt`), `runner.py` (`Command(resume=)`), `InMemorySaver` in `graph.py` | `tests/integration/test_phase2_clarification.py` (mocked), HITL and graph-flow tests; Streamlit AppTest | ✅ |
-| R3 | Use conditional edges for the routing decisions (clarify or proceed; enough data or broaden) | `route_after_clarity`, `route_enough_postings`, `route_after_fetch_agent`, `route_after_tools`, `fan_out_batches` | `tests/unit/test_dedupe_and_routing.py`, graph-flow tests | ✅ |
-| R4 | Expose the jobs API as a tool that the model chooses to call (explicit tool loop, budgets, provenance log) | `tools/adzuna.py` (`@tool search_jobs`), `nodes/search.py` (`bind_tools`, `ToolNode`) | `tests/unit/test_adzuna_tool.py`; `tests/integration/test_phase3_search.py` (mocked: model-chosen args reach the API, wrong-country results ignored); `test_phase3_jobs_api.py` (mocked: retries, Retry-After, malformed payloads, normalisation, budgets, one ToolMessage per call, provenance, no synthetic fallback); 2 live tests | 🟡 live tests skipped: no API keys yet |
-| R5 | Retry or broaden the search a bounded number of times when results are too few | `broaden`, `MAX_BROADEN_RETRIES=2` | graph test "few postings, 2 retries, limited-data note"; phase-3 tests: attempts differ, synonym results count, demand count not inflated; `test_phase4_search_quality.py` (mocked: dedupe by id/URL/fingerprint, seniority & strict-location filters, exhaustion, empty results) | ✅ |
-| R6 | Handle large result sets (200+) by analysing in batches and merging | `analytics/batching.py`, `nodes/analyse.py` (`Send` fan-out, `operator.add` merge) | graph test with 250 postings; `tests/integration/test_phase4_analysis.py` (mocked: disjoint Send batches, merge = one big analysis, cost cap, failed-batch fallback, pay-hint sanity); `test_phase5_batch_analysis.py` (mocked: 0/1/200/201/500 postings, verified facts, invented ids, re-ask, malformed output, posting-level merge, concurrency cap) | ✅ |
-| R7 | Produce a structured brief (Pydantic) covering demand, pay, skills and outlook | `schemas/brief.py` (`MarketBrief`), `nodes/brief.py`, `render.py` | `tests/unit/test_confidence_outlook_brief.py` | ✅ |
-| R8 | Every insight states its evidence size and a confidence level (exact-value analytics: `tests/unit/test_phase6_analytics.py`) | `Insight.n_postings`, `analytics/confidence.py` | confidence boundary tests (9/10/29/30) | ✅ |
-| R9 | Recommend title, pay band and top skills; give a hiring outlook | `build_recommendations`, `analytics/outlook.py` | brief and outlook unit tests | ✅ |
+| R1 | Build the agent as a LangGraph state graph using LangChain | `talent_scout/graph.py` (`StateGraph(AgentState)`), typed state in `talent_scout/state.py`, LangChain `init_chat_model` in `llm.py` | `tests/integration/test_graph_flow.py` | ✅ |
+| R2 | Ask clarifying questions for vague requests, pause, and resume with the user's answers | `nodes/clarify.py` (`ask_user` calls `interrupt()`; `validate_answers` handles vague or contradictory answers), `runner.py` (`Command(resume=...)` on the same `thread_id`), `InMemorySaver` in `graph.py` | `test_phase2_clarification.py`, `test_human_in_the_loop.py`, `test_runner_and_ui.py`, Streamlit AppTest in `test_phase8_ui.py`; live: "Engineer, Texas" paused with 2 questions and resumed (2026-12-13) | ✅ |
+| R3 | Use conditional edges for the routing decisions | `route_after_clarity`, `route_after_plan`, `route_after_fetch_agent`, `route_after_tools`, `route_enough_postings`, `fan_out_batches` | `tests/unit/test_dedupe_and_routing.py`, graph-flow tests | ✅ |
+| R4 | Expose the jobs API as a tool that the model chooses to call | `tools/adzuna.py` (`@tool search_jobs`, `content_and_artifact`), `nodes/search.py` (`fetch_agent` uses `bind_tools`; the `tools` node `run_searches` is an explicit tool loop with call and page budgets and a provenance log) | `tests/unit/test_adzuna_tool.py`, `test_phase3_search.py`, `test_phase3_jobs_api.py`; live smoke test: the real model chose `search_jobs` with the plan's arguments | ✅ |
+| R5 | Retry or broaden the search a bounded number of times when results are too few | `broaden`, `MAX_BROADEN_RETRIES = 2`, attempt-specific strategies | graph test "few postings → 2 retries → limited-data note", `test_phase4_search_quality.py`, harness scenario "sparse data" | ✅ |
+| R6 | Handle large result sets (200+) by analysing in batches and merging | `analytics/batching.py`, `nodes/analyse.py` (`Send` fan-out, `operator.add` merge, bounded concurrency) | `test_phase4_analysis.py`, `test_phase5_batch_analysis.py` (0/1/200/201/500 postings), harness scenario "250 postings in 7 batches" checked against an independent oracle | ✅ |
+| R7 | Produce a structured brief (Pydantic) covering demand, pay, skills and outlook | `schemas/brief.py` (`MarketBrief`), `nodes/brief.py`, `render.py` | `test_confidence_outlook_brief.py`, `test_phase5_brief.py`, `test_phase7_brief.py` | ✅ |
+| R8 | Every insight states its evidence size and a confidence level | `Insight.n_postings`, evidence posting IDs and URLs, `analytics/confidence.py`; salary band carries its own confidence and caveat | confidence boundary tests (9/10/29/30), `test_phase6_analytics.py`, `test_p1_fixes.py` | ✅ |
+| R9 | Recommend title, pay band and top skills; give a hiring outlook | `build_recommendations`, `analytics/outlook.py` (market-volume estimate, employers, recency, seniority) | brief and outlook unit tests, `test_p1_fixes.py` | ✅ |
 | R10 | Short summary (2–3 sentences) | `MarketBrief` validator, `count_sentences` | unit test | ✅ |
-| R11 | Fail gracefully: API errors, empty results, bad LLM output | `adzuna._get_page` retries, `failed_batches`, `errors` state, template fallbacks | graph tests: Adzuna 503, failed batch, zero postings | ✅ |
-| R12 | Run notes: questions asked, assumptions, queries, limitations | `RunNotes` in `schemas/brief.py` | brief unit tests | ✅ |
-| R13 | Treat job descriptions as untrusted input | `EXTRACT_SYSTEM`/`FETCH_SYSTEM` data-not-instructions rule; postings wrapped in `<postings>` with tags neutralised (`batching._neutralise`); forged/duplicate ids dropped in `analyse_batch`; numbers computed in Python | `tests/unit/test_security.py` (5 tests); real-model resistance untested live | 🟡 |
-| R14 | Keep secrets out of code, logs and the repo | `.env` (gitignored); `config.redact_secrets` applied to Adzuna and batch error messages | `tests/unit/test_security.py` (4 tests); repo scan found no keys | ✅ |
-| R15 | Public GitHub repo with README and `.env.example` | `README.md`, `.env.example` | Pushed to `origin/main` | ✅ |
-| R16 | Two sample runs: one clear request and one ambiguous request | `scripts/run_live.sh` → `samples/` | — | ⏳ needs API keys |
-| R17 | One-page write-up, including failure modes | `docs/WRITEUP.md` | Failure-modes section is a placeholder | 🟡 |
-| R18 | 2–3 minute demo | `docs/DEMO_SCRIPT.md` | — | ⏳ |
-| R19 | Evaluation of agent behaviour | `evals/cases.yaml`, `evals/run_evals.py`, `evals/invariants.py` | `tests/integration/test_eval_invariants.py` (offline); live run pending | 🟡 |
-| S1 | Recommended: malformed-output recovery | `ask_structured` retry + fallback; per-node recovery in intake, assess_clarity, plan_search, fetch_agent | `tests/integration/test_recommended_features.py` (6 tests) | ✅ |
+| R11 | Fail gracefully: API errors, empty results, bad LLM output | Adzuna retries with backoff and `Retry-After`, `failed_batches` and `errors` in state, per-node recovery, deterministic template fallback, number guard | graph tests (Adzuna 503, failed batch, zero postings), harness scenarios (503, 429, malformed batch, invented number, failed plan) | ✅ |
+| R12 | Run notes: questions asked, assumptions, queries, limitations | `RunNotes` in `schemas/brief.py`; `run_metadata.json` written by `runner.save_run` | brief unit tests, `test_p1_sample_traceability.py` | ✅ |
+| R13 | Treat job descriptions as untrusted input | Data-not-instructions rules in prompts; postings wrapped and tags neutralised (`batching._neutralise`); forged or duplicate IDs dropped; all numbers computed in Python | `tests/unit/test_security.py`, `tests/integration/test_prompt_injection.py`, harness scenario "prompt injection" (mocked). Resistance of the real model is not measured live | 🟡 |
+| R14 | Keep secrets out of code, logs, artefacts and the repo | `.env` (gitignored); `config.redact_secrets` on errors and on every saved file; Adzuna `utm_*`/App ID stripped from posting URLs | `test_security.py`, URL-strip test in `test_adzuna_tool.py`, secret-scrub test in `test_p1_sample_traceability.py` | ✅ |
+| R15 | Public GitHub repo with README and `.env.example` | `README.md` (18 sections), `.env.example` | pushed to `origin/main` | ✅ |
+| R16 | Two sample runs: one clear request and one ambiguous request | `scripts/run_live.sh`, `python -m talent_scout ... --save samples/...` | Both ran live on 2026-12-13 (verified 252/252 numbers), then removed because posting links leaked the App ID. Must be regenerated after the fix; needs LLM credit | ⏳ |
+| R17 | One-page write-up, including failure modes | `docs/WRITEUP.md` (773 words; observed failure modes) | — | ✅ |
+| R18 | 2–3 minute demo | `docs/DEMO_SCRIPT.md` | Recording not made yet (best done after R16) | ⏳ |
+| R19 | Evaluation of agent behaviour | `evals/harness.py` (tests by area + 12 mocked scenarios + independent oracle), `evals/heldout.yaml`, `evals/verify_sample.py` | Offline: 12/12 scenarios, report in `evals/reports/`. Live harness started but stopped when LLM credit ran out: no live results reported | 🟡 |
+| S1 | Recommended: malformed-output recovery | `ask_structured` (json_schema, retry, optional fallback model); per-node recovery | `test_recommended_features.py` | ✅ |
 | S2 | Recommended: parallel batches with `Send`, bounded | `fan_out_batches`; `max_concurrency` from `LLM_MAX_CONCURRENCY` | peak-concurrency test | ✅ |
-| S3 | Stretch: optional plan approval interrupt | `review_plan` + `route_after_plan`; UI form; `--approve-plan` | 7 runner tests + 1 UI test | ✅ |
-| S4 | Deployment readiness | `.streamlit/config.toml`, `secrets.toml.example`, `.python-version`, README steps | config test; real deploy not done | 🟡 |
-| S5 | Stretch: long-term preferences (Store) | Not implemented: no authenticated user identity to scope memory to | — | ⏸ deferred |
+| S3 | Optional plan-approval interrupt | `review_plan` + `route_after_plan`; UI form; `--approve-plan` | runner tests, UI test, harness scenario "plan edit" | ✅ |
+| S4 | Web UI | `app.py` (Streamlit): pause/resume forms, live progress, tabs, charts, downloads | `test_phase8_ui.py`, `test_runner_and_ui.py` (AppTest) | ✅ |
+| S5 | Deployment | `.streamlit/config.toml`, `secrets.toml.example`, `.python-version`, README §17 | Not deployed; README says so | 🟡 |
+| S6 | Long-term preferences (Store) | Not implemented: there is no authenticated user identity to scope memory to | — | ⏸ |
 
-## Open gaps (next phase candidates, awaiting approval)
-1. **R13:** the code-side guards are done. Whether the real model resists injection can only be checked live (an optional eval case).
-2. **R4, R16, R17, R19:** need API keys. Run `bash scripts/run_live.sh`, then fill in the write-up from real results.
+## Open items
+1. **R16:** regenerate both samples with the cleaned links, then run `python -m evals.verify_sample` on each. Blocked on LLM credit.
+2. **R18:** record the demo using `docs/DEMO_SCRIPT.md`, ideally after R16.
+3. **R19 / R13:** optional live harness run (dev + held-out cases), which would also measure real-model injection resistance. Blocked on LLM credit.

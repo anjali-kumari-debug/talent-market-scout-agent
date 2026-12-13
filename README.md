@@ -42,7 +42,11 @@ The LLM handles language: understanding the request, choosing searches, reading 
 - Parallel batch analysis with LangGraph `Send`, with bounded concurrency.
 - Pydantic structured output end to end, with retry, optional fallback model and per-node recovery.
 - Every insight has a confidence tag, the number of postings behind it and evidence links to real postings.
-- A Streamlit UI that handles the pause, plus a CLI.
+- A Streamlit UI that handles the pause, plus a CLI. The UI has:
+  - one-click example requests and live progress;
+  - an outlook scale and headline tiles;
+  - tabs for overview, skills and pay, employers, and evidence;
+  - a skills chart and JSON/Markdown downloads.
 - An evaluation harness with an independent oracle, plus a checker that re-derives a sample's numbers.
 
 ## 3. Technology stack

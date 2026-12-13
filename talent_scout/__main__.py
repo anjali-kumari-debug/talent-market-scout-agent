@@ -1,76 +1,71 @@
 """Command-line runner.
 
     python -m talent_scout "Data Analyst, Bangalore"
-    python -m talent_scout "Engineer, Texas"          # will pause and ask
-    python -m talent_scout --show-graph               # print the graph (Mermaid)
-
-How pause/resume works here:
-1. graph.stream(...) runs nodes until ask_user calls interrupt().
-2. The stream yields an "__interrupt__" event carrying the questions.
-3. We read answers from the terminal and call graph.stream(Command(resume=answers))
-   with the SAME thread_id. The checkpointer restores the saved state and the
-   graph continues from ask_user.
+    python -m talent_scout "Engineer, Texas"                         # pauses and asks
+    python -m talent_scout "Engineer, Texas" --answers "Software" "Austin"   # scripted answers
+    python -m talent_scout "Data Analyst, Bangalore" --save samples/clear_data_analyst_bangalore
+    python -m talent_scout --show-graph                              # print the graph (Mermaid)
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-import uuid
-from collections import Counter
-
-from langgraph.types import Command
 
 from talent_scout.graph import build_graph
+from talent_scout.llm import CapabilityError, check_capabilities, check_environment
+from talent_scout.runner import Runner, save_run
 
 
-def _run_until_pause(graph, payload, config) -> list | None:
-    """Stream node updates; return interrupt payloads if the graph paused."""
-    for chunk in graph.stream(payload, config, stream_mode="updates"):
-        for node, update in chunk.items():
-            if node == "__interrupt__":
-                return [i.value for i in update]
-            print(f"  ✓ {node}")
-            for note in (update or {}).get("notes", []) if isinstance(update, dict) else []:
-                print(f"      {note}")
-    return None
+def _progress(node: str, notes: list[str]) -> None:
+    print(f"  ✓ {node}")
+    for note in notes:
+        print(f"      {note}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Talent Market Scout Agent")
     parser.add_argument("request", nargs="?", help='Hiring request, e.g. "Data Analyst, Bangalore"')
+    parser.add_argument("--answers", nargs="+", help="Answers to use if the agent asks questions (non-interactive)")
+    parser.add_argument("--save", metavar="DIR", help="Write brief.json, brief.md and questions.md to DIR")
     parser.add_argument("--show-graph", action="store_true", help="Print the graph as Mermaid and exit")
     args = parser.parse_args()
 
-    graph = build_graph()
     if args.show_graph:
-        print(graph.get_graph().draw_mermaid())
+        print(build_graph().get_graph().draw_mermaid())
         return 0
     if not args.request:
         parser.error("a hiring request is required")
 
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
-    print(f"Request: {args.request}")
-    interrupts = _run_until_pause(graph, {"raw_request": args.request}, config)
+    problems = check_environment()
+    if problems:
+        print("Cannot run yet:\n  - " + "\n  - ".join(problems) + "\nCopy .env.example to .env and fill it in.")
+        return 2
+    try:
+        for warning in check_capabilities():
+            print(f"Warning: {warning}")
+    except CapabilityError as exc:
+        print(f"Error: {exc}")
+        return 2
 
-    while interrupts:
-        payload = interrupts[0]
+    runner = Runner()
+    print(f"Request: {args.request}")
+    result = runner.start(args.request, on_progress=_progress)
+    scripted = list(args.answers or [])
+    while result.status == "needs_input":
         print("\nThe agent needs a bit more detail:")
         answers = []
-        for i, q in enumerate(payload["questions"], 1):
-            answers.append(input(f"  {i}. {q}\n     > "))
-        interrupts = _run_until_pause(graph, Command(resume=answers), config)
+        for i, q in enumerate(result.questions, 1):
+            if scripted:
+                answers.append(scripted.pop(0))
+                print(f"  {i}. {q}\n     > {answers[-1]}")
+            else:
+                answers.append(input(f"  {i}. {q}\n     > "))
+        result = runner.resume(result.thread_id, answers, on_progress=_progress)
 
-    state = graph.get_state(config).values
-    postings = state.get("postings") or []
-    print(f"\nRequest understood as: {state['request'].model_dump(exclude_none=True)}")
-    print(f"Unique postings: {len(postings)}  |  broaden retries: {state.get('broaden_retries', 0)}")
-    for employer, n in Counter(p.company for p in postings if p.company).most_common(5):
-        print(f"  {n:>3}  {employer}")
-    for e in state.get("errors") or []:
-        print(f"  ! {e}")
-    for a in state.get("assumptions") or []:
-        print(f"  assumption: {a}")
+    print("\n" + (result.markdown or "(no brief produced)"))
+    if args.save:
+        print(f"Saved to {save_run(result, args.save, args.request)}/")
     return 0
 
 

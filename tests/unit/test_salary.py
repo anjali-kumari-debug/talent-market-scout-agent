@@ -45,10 +45,14 @@ def test_quartiles_from_midpoints():
 
 
 def test_extreme_outlier_removed_when_enough_data():
-    values = [60_000, 62_000, 64_000, 65_000, 66_000, 68_000, 70_000, 72_000, 74_000, 75_000, 9_000_000]
+    # 1,000,000 USD is plausible on its own but far outside 3 x IQR of the rest: Tukey removes it.
+    values = [60_000, 62_000, 64_000, 65_000, 66_000, 68_000, 70_000, 72_000, 74_000, 75_000, 1_000_000]
     ps = [post(i, v, v) for i, v in enumerate(values)]
     s = salary_stats(ps, {}, "USD")
-    assert s.n_outliers_removed == 1 and s.max == 75_000
+    assert s.n_outliers_removed == 1 and s.n_implausible == 0 and s.max == 75_000
+    # 9,000,000 USD a year is outside the plausible band: excluded earlier, as a data error.
+    s = salary_stats(ps[:-1] + [post(99, 9_000_000, 9_000_000)], {}, "USD")
+    assert s.n_implausible == 1 and s.n_outliers_removed == 0 and s.max == 75_000
 
 
 def test_no_disclosed_pay_gives_none_with_note():

@@ -202,6 +202,12 @@ def compute_stats(state: AgentState) -> dict[str, Any]:
         location_widened=bool(state.get("location_widened")),
         failed_batches=len(state.get("failed_batches") or []),
     )
+    if stats.salary.n_currency_excluded:
+        warnings.append(f"{stats.salary.n_currency_excluded} salaries in a currency other than {currency} were "
+                        f"excluded: no verified exchange rate is used.")
+    if stats.salary.n_invalid_range or stats.salary.n_implausible:
+        warnings.append(f"Excluded {stats.salary.n_invalid_range} salary range(s) with min > max and "
+                        f"{stats.salary.n_implausible} implausible annual value(s).")
     if stats.salary.n_converted_hourly or stats.salary.n_converted_monthly or stats.salary.n_converted_daily:
         assumptions.append(
             f"Converted to annual pay: {stats.salary.n_converted_hourly} hourly (x2080 h), "

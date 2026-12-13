@@ -68,10 +68,15 @@ class ExtractionAudit(BaseModel):
 class SalaryStats(BaseModel):
     currency: str
     period: Literal["annual"] = "annual"
-    n_disclosed: int                 # postings with employer-stated pay (not predicted)
-    n_relevant: int
+    n_disclosed: int                 # USABLE sample: employer-stated pay that passed every check
+    n_relevant: int                  # denominator of disclosure_rate
     disclosure_rate: float           # n_disclosed / n_relevant
     n_predicted_excluded: int        # Adzuna-estimated salaries we ignored
+    n_single_bound: int = 0          # only min or only max given: that value used as the point
+    n_invalid_range: int = 0         # min > max: excluded (we don't guess which bound is wrong)
+    n_currency_excluded: int = 0     # pay in another currency: excluded (no verified exchange rate)
+    n_implausible: int = 0           # annualised value outside the plausible band for the currency
+    quantile_method: str = "linear interpolation (statistics.quantiles, method='inclusive')"
     n_converted_hourly: int = 0
     n_converted_daily: int = 0
     n_converted_monthly: int = 0
@@ -86,9 +91,10 @@ class SalaryStats(BaseModel):
 
 
 class EmployerCount(BaseModel):
-    name: str
+    name: str                        # the spelling employers used most often
     n_postings: int
-    share: float
+    share: float                     # n_postings / n_relevant
+    posting_ids: list[str] = []
 
 
 class DemandStats(BaseModel):
@@ -100,6 +106,7 @@ class DemandStats(BaseModel):
     posted_last_7_days: int = 0
     posted_8_to_30_days: int = 0
     posted_over_30_days: int = 0
+    n_dated: int = 0                 # denominator for recency shares (postings with a valid date)
     median_age_days: Optional[float] = None
     distinct_employers: int = 0
     top_employers: list[EmployerCount] = []
@@ -111,8 +118,9 @@ class DemandStats(BaseModel):
 class SkillStat(BaseModel):
     skill: str
     n_postings: int
-    share: float                     # n_postings / n_relevant
-    evidence_ids: list[str] = []
+    share: float                     # n_postings / denominator
+    denominator: int = 0             # relevant postings the LLM read (skills can only come from those)
+    evidence_ids: list[str] = []     # EVERY supporting posting id
 
 
 class MarketStats(BaseModel):

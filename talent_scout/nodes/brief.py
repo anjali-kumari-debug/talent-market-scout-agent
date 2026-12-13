@@ -102,7 +102,7 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
         add("demand_employers", "demand",
             f"Top hiring employers are {names}; the top five account for {top5}% of postings.",
             n, coverage,
-            [p.id for p in relevant if p.company == top[0].name][:5],
+            top[0].posting_ids[:5],
             {"top5_share_pct": top5, **{f"employer_{i + 1}_postings": e.n_postings for i, e in enumerate(top)}},
             labels=[e.name for e in top])
 
@@ -111,14 +111,14 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
             f"Advertised annual pay has a median of {_money(pay.median)} {pay.currency}, with the middle 50% "
             f"between {_money(pay.p25)} and {_money(pay.p75)} {pay.currency} ({pay.n_disclosed} postings).",
             pay.n_disclosed, pay_caveats(pay.p25, pay.median, pay.p75, pay.disclosure_rate) + coverage,
-            pay.evidence_ids,
+            pay.evidence_ids[:5],
             {"median": pay.median, "p25": pay.p25, "p75": pay.p75, "postings_with_pay": pay.n_disclosed})
 
     disclosed = _pct(pay.disclosure_rate)
     add("pay_disclosure", "compensation",
         f"{disclosed}% of relevant postings ({pay.n_disclosed} of {pay.n_relevant}) state pay; "
         f"{pay.n_predicted_excluded} site-estimated salaries were excluded.",
-        n, coverage, pay.evidence_ids,
+        n, coverage, pay.evidence_ids[:5],
         {"disclosure_pct": disclosed, "postings_with_pay": pay.n_disclosed,
          "relevant_postings": pay.n_relevant, "predicted_excluded": pay.n_predicted_excluded})
 
@@ -127,7 +127,7 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
         listed = ", ".join(f"{s.skill} ({_pct(s.share)}%)" for s in top)
         add("skills_top", "skills",
             f"The most requested skills are {listed} of relevant postings.",
-            stats.n_with_facts or n, coverage, top[0].evidence_ids,
+            stats.n_with_facts or n, coverage, top[0].evidence_ids[:5],
             {f"skill_{i + 1}_pct": _pct(s.share) for i, s in enumerate(top)}
             | {f"skill_{i + 1}_postings": s.n_postings for i, s in enumerate(top)},
             labels=[s.skill for s in top])

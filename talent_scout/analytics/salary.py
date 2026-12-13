@@ -1,13 +1,22 @@
 """Deterministic pay statistics. No LLM computes a number here.
 
-Pipeline for each relevant posting:
-1. Skip it if pay is missing or Adzuna PREDICTED it (an estimate is not disclosed pay).
-2. Point value = midpoint of min/max (or whichever one exists).
-3. Decide the pay period: the LLM's hint from the text first ("per hour"),
-   otherwise magnitude rules per currency, otherwise assume annual.
-4. Convert to annual: hourly x 2080 (40h x 52w), daily x 260, monthly x 12.
-Then remove extreme outliers (Tukey fences, 3 x IQR, only when n >= 10) and
-report P25 / median / P75 in ONE currency and ONE period (annual).
+Pipeline for each relevant posting (every exclusion is counted, never silent):
+1. Skip if Adzuna PREDICTED the pay: an estimate is not disclosed pay.
+2. Skip if there is no pay at all. Missing pay is missing, never zero.
+3. Skip if min > max (invalid range; we don't guess which bound is wrong).
+4. Skip if the pay is in another currency than the report: no verified exchange
+   rate is available, so incompatible currencies are excluded with a warning.
+5. Point value: midpoint (min + max) / 2 when both bounds exist; otherwise the
+   single bound given (counted as n_single_bound).
+6. Period: the LLM's hint from the text if it is plausible for the number's
+   size, else magnitude rules per currency, else annual.
+7. Annualise ONCE: hour x 2080 (40 h x 52 weeks), day x 260 (5 days x 52 weeks),
+   month x 12, year x 1. A figure that is already annual-sized is never
+   annualised again (an "hour" hint on 900,000 is rejected in step 6).
+8. Skip annual values outside a plausible band for the currency.
+Then remove extreme outliers (Tukey fences at 3 x IQR, only when n >= 10) and
+report Q1 / median / Q3 (statistics.quantiles, method="inclusive") in ONE
+currency and ONE period (annual).
 """
 
 from __future__ import annotations
@@ -31,6 +40,16 @@ PERIOD_THRESHOLDS: dict[str, tuple[float, float]] = {
     "PLN": (500, 40_000), "ZAR": (2_000, 150_000),
 }
 DEFAULT_THRESHOLDS = (200, 20_000)
+
+# Plausible ANNUAL pay per currency (low, high). Outside = data error, excluded.
+PLAUSIBLE_ANNUAL: dict[str, tuple[float, float]] = {
+    "USD": (5_000, 2_000_000), "GBP": (4_000, 1_500_000), "EUR": (4_000, 1_500_000),
+    "CAD": (5_000, 2_500_000), "AUD": (5_000, 2_500_000), "NZD": (5_000, 2_500_000),
+    "SGD": (6_000, 3_000_000), "CHF": (10_000, 3_000_000), "INR": (50_000, 200_000_000),
+    "BRL": (10_000, 10_000_000), "MXN": (30_000, 40_000_000), "PLN": (10_000, 10_000_000),
+    "ZAR": (20_000, 40_000_000),
+}
+DEFAULT_PLAUSIBLE = (1.0, float("inf"))  # unknown currency: no band rather than a made-up one
 
 
 def point_value(p: Posting) -> Optional[float]:
@@ -79,21 +98,35 @@ def _quartiles(values: list[float]) -> tuple[float, float, float]:
 
 def salary_stats(relevant: list[Posting], facts: dict[str, PostingFacts], currency: str) -> SalaryStats:
     n_relevant = len(relevant)
-    predicted = [p for p in relevant if p.salary_is_predicted and point_value(p) is not None]
     conversions = {"hour": 0, "day": 0, "month": 0}
+    skipped = {"predicted": 0, "invalid": 0, "currency": 0, "implausible": 0, "single": 0}
+    low_ok, high_ok = PLAUSIBLE_ANNUAL.get(currency, DEFAULT_PLAUSIBLE)
     annual: list[tuple[float, str]] = []  # (annual value, posting id)
 
     for p in relevant:
-        if p.salary_is_predicted:
-            continue
         value = point_value(p)
         if value is None:
+            continue                                   # no pay stated: missing, not zero
+        if p.salary_is_predicted:
+            skipped["predicted"] += 1
             continue
+        if p.salary_min and p.salary_max and p.salary_min > p.salary_max:
+            skipped["invalid"] += 1
+            continue
+        if p.salary_currency and p.salary_currency != currency:
+            skipped["currency"] += 1
+            continue
+        if not (p.salary_min and p.salary_max):
+            skipped["single"] += 1                     # counted, but still used
         hint = facts[p.id].pay_period_hint if p.id in facts else "unknown"
         period = infer_period(value, currency, hint)
+        yearly = to_annual(value, period)
+        if not low_ok <= yearly <= high_ok:
+            skipped["implausible"] += 1
+            continue
         if period in conversions:
             conversions[period] += 1
-        annual.append((to_annual(value, period), p.id))
+        annual.append((yearly, p.id))
 
     outliers = 0
     if len(annual) >= 10:
@@ -109,12 +142,16 @@ def salary_stats(relevant: list[Posting], facts: dict[str, PostingFacts], curren
         n_disclosed=len(annual),
         n_relevant=n_relevant,
         disclosure_rate=round(len(annual) / n_relevant, 3) if n_relevant else 0.0,
-        n_predicted_excluded=len(predicted),
+        n_predicted_excluded=skipped["predicted"],
+        n_single_bound=skipped["single"],
+        n_invalid_range=skipped["invalid"],
+        n_currency_excluded=skipped["currency"],
+        n_implausible=skipped["implausible"],
         n_converted_hourly=conversions["hour"],
         n_converted_daily=conversions["day"],
         n_converted_monthly=conversions["month"],
         n_outliers_removed=outliers,
-        evidence_ids=[i for _, i in annual][:5],
+        evidence_ids=[i for _, i in annual],
     )
     if not annual:
         stats.note = "No postings disclosed pay (predicted salaries are excluded)."

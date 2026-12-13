@@ -65,7 +65,8 @@ def aggregate_skills(facts: list[PostingFacts], n_relevant: int, top_n: int = 15
             skill=display_name[key],
             n_postings=len(ids),
             share=round(len(ids) / n_relevant, 3) if n_relevant else 0.0,
-            evidence_ids=ids[:5],
+            denominator=n_relevant,
+            evidence_ids=ids,
         )
         for key, ids in ranked
     ]

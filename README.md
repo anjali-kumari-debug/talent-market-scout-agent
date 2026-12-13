@@ -183,6 +183,22 @@ that insight's computed facts. If it doesn't, the plain computed sentence is kep
 | A failed analysis batch | skipped, with confidence lowered |
 | Zero postings | a valid "insufficient data" brief, never a crash |
 
+### Deterministic analytics: formulas and denominators
+| Metric | Formula | Denominator / notes |
+|---|---|---|
+| Relevant postings | count after dedupe + relevance | the fetched sample, not Adzuna's total |
+| Provider total | max `count` over the ORIGINAL title searches | never summed (title variants overlap); broadened searches ignored |
+| Recency shares | postings ≤7 d, 8–30 d, >30 d | `n_dated` (postings with a valid date) |
+| Employer share | postings of that employer / relevant | names grouped by dropping only legal forms (Ltd, Pvt, Inc…) |
+| Pay point | (min + max) / 2; single bound used as is | predicted, missing, min > max, other-currency, implausible: excluded and counted |
+| Annualisation | hour × 2,080 · day × 260 · month × 12 | period from a plausible text hint, else size rules; applied once |
+| Q1 / median / Q3 | `statistics.quantiles(n=4, method="inclusive")` | `n_disclosed` usable salaries, after Tukey 3×IQR when n ≥ 10 |
+| Disclosure rate | n_disclosed / n_relevant | |
+| Skill share | postings mentioning the skill / postings the LLM read | each skill once per posting; aliases merged (Postgres → PostgreSQL), distinct tech kept (Java ≠ JavaScript) |
+
+No currency conversion is done: no verified exchange-rate source is used, so pay in another currency is excluded
+with a warning rather than converted with a guessed rate.
+
 ### Batched extraction: verified, merged per posting
 - Batches close at ~12k estimated tokens or 40 postings (never more than 200), and run in parallel with `Send`,
   at most `LLM_MAX_CONCURRENCY=4` at a time.

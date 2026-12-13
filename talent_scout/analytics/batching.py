@@ -19,9 +19,19 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4 + 1
 
 
+def _neutralise(text: str) -> str:
+    """Stop posting text from closing the <postings> data block early.
+
+    Job descriptions are untrusted: a posting containing "</postings>" could
+    otherwise make the rest of its text look like it sits outside the data.
+    """
+    return text.replace("<postings>", "(postings)").replace("</postings>", "(/postings)")
+
+
 def posting_line(p: Posting) -> str:
     desc = " ".join(p.description.split())[:DESCRIPTION_CHARS]
-    return f"[{p.id}] {p.title} | {p.company or 'unknown company'} | {p.location or ''}\n{desc}"
+    title, company = _neutralise(p.title), _neutralise(p.company or "unknown company")
+    return f"[{p.id}] {title} | {company} | {_neutralise(p.location or '')}\n{_neutralise(desc)}"
 
 
 def make_batches(postings: list[Posting], max_postings: int, token_budget: int) -> list[list[Posting]]:

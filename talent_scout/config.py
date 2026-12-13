@@ -82,3 +82,21 @@ def get_settings() -> Settings:
         batch_max_postings=int(os.getenv("BATCH_MAX_POSTINGS", "40")),
         batch_token_budget=int(os.getenv("BATCH_TOKEN_BUDGET", "12000")),
     )
+
+
+# Environment variables whose values must never appear in errors, notes or logs.
+SECRET_ENV_VARS = ("ADZUNA_APP_ID", "ADZUNA_APP_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY")
+
+
+def redact_secrets(text: str) -> str:
+    """Replace any configured secret value found in `text` with '***'.
+
+    Read from the environment at call time (not cached) so it always matches
+    what is actually set. Values shorter than 4 characters are skipped: they
+    are not real keys and would cause false replacements.
+    """
+    for name in SECRET_ENV_VARS:
+        value = os.getenv(name, "")
+        if len(value) >= 4:
+            text = text.replace(value, "***")
+    return text

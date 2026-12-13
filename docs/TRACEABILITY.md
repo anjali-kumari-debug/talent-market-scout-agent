@@ -18,8 +18,8 @@ Last reviewed: 2026-12-13. No live API run has happened yet, so nothing is marke
 | R10 | Short summary (2–3 sentences) | `MarketBrief` validator, `count_sentences` | unit test | ✅ |
 | R11 | Fail gracefully: API errors, empty results, bad LLM output | `adzuna._get_page` retries, `failed_batches`, `errors` state, template fallbacks | graph tests: Adzuna 503, failed batch, zero postings | ✅ |
 | R12 | Run notes: questions asked, assumptions, queries, limitations | `RunNotes` in `schemas/brief.py` | brief unit tests | ✅ |
-| R13 | Treat job descriptions as untrusted input | Data is passed only as data to Pydantic-validated extraction | **No explicit prompt guard and no injection test yet** | ⏳ |
-| R14 | Keep secrets out of code, logs and the repo | `.env` (gitignored), `.env.example` | Repo scan found no keys; **error text from Adzuna (`resp.text`) is not redacted** | 🟡 |
+| R13 | Treat job descriptions as untrusted input | `EXTRACT_SYSTEM`/`FETCH_SYSTEM` data-not-instructions rule; postings wrapped in `<postings>` with tags neutralised (`batching._neutralise`); forged/duplicate ids dropped in `analyse_batch`; numbers computed in Python | `tests/unit/test_security.py` (5 tests); real-model resistance untested live | 🟡 |
+| R14 | Keep secrets out of code, logs and the repo | `.env` (gitignored); `config.redact_secrets` applied to Adzuna and batch error messages | `tests/unit/test_security.py` (4 tests); repo scan found no keys | ✅ |
 | R15 | Public GitHub repo with README and `.env.example` | `README.md`, `.env.example` | Pushed to `origin/main` | ✅ |
 | R16 | Two sample runs: one clear request and one ambiguous request | `scripts/run_live.sh` → `samples/` | — | ⏳ needs API keys |
 | R17 | One-page write-up, including failure modes | `docs/WRITEUP.md` | Failure-modes section is a placeholder | 🟡 |
@@ -27,6 +27,5 @@ Last reviewed: 2026-12-13. No live API run has happened yet, so nothing is marke
 | R19 | Evaluation of agent behaviour | `evals/cases.yaml`, `evals/run_evals.py`, `evals/invariants.py` | `tests/integration/test_eval_invariants.py` (offline); live run pending | 🟡 |
 
 ## Open gaps (next phase candidates, awaiting approval)
-1. **R13:** add an "untrusted data" instruction to the extraction prompt, and an offline test where a posting contains injected instructions.
-2. **R14:** redact `app_id` / `app_key` from any error text before it is stored or shown, and add a test.
-3. **R4, R16, R17, R19:** need API keys. Run `bash scripts/run_live.sh`, then fill in the write-up from real results.
+1. **R13:** the code-side guards are done. Whether the real model resists injection can only be checked live (an optional eval case).
+2. **R4, R16, R17, R19:** need API keys. Run `bash scripts/run_live.sh`, then fill in the write-up from real results.

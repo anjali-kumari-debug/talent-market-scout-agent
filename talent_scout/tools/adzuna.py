@@ -22,7 +22,7 @@ from typing import Any, Optional
 import httpx
 from langchain_core.tools import tool
 
-from talent_scout.config import SUPPORTED_COUNTRIES, get_settings
+from talent_scout.config import SUPPORTED_COUNTRIES, get_settings, redact_secrets
 from talent_scout.state import Posting
 
 BASE_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
@@ -61,7 +61,7 @@ def _get_page(country: str, page: int, params: dict[str, Any]) -> dict[str, Any]
                 return resp.json()
             if resp.status_code not in RETRYABLE_STATUS:
                 # 400/401/403 etc. won't fix themselves; fail fast.
-                raise JobsApiError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+                raise JobsApiError(redact_secrets(f"HTTP {resp.status_code}: {resp.text[:200]}"))
             last_problem = f"HTTP {resp.status_code}"
             retry_after = resp.headers.get("Retry-After")
             if retry_after and retry_after.isdigit():
@@ -123,7 +123,7 @@ def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages
         try:
             data = _get_page(country, page, params)
         except JobsApiError as exc:
-            errors.append(f"search '{query_label}' page {page}: {exc}")
+            errors.append(redact_secrets(f"search '{query_label}' page {page}: {exc}"))
             break  # keep what we already have
         results = data.get("results") or []
         total = int(data.get("count") or total)

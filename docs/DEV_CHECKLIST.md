@@ -19,8 +19,8 @@ Tick items as they are **actually** done. Do not tick from memory: re-run the ch
 - [ ] Approval asked for the next phase
 
 ## Security gaps (from `docs/TRACEABILITY.md`)
-- [ ] R13: untrusted-data guard in the extraction prompt, plus an injection test
-- [ ] R14: redact API credentials from error messages, plus a test
+- [x] R13: untrusted-data guard in the prompts, plus injection tests (code-side)
+- [x] R14: redact API credentials from error messages, plus tests
 
 ## Live verification (needs keys)
 - [ ] `.venv/bin/python -m pytest -m live`: 2 passed (not skipped)

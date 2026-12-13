@@ -22,7 +22,7 @@ from talent_scout.analytics.batching import make_batches, posting_line
 from talent_scout.analytics.demand import demand_stats
 from talent_scout.analytics.salary import salary_stats
 from talent_scout.analytics.skills import aggregate_skills
-from talent_scout.config import COUNTRY_CURRENCY, get_settings
+from talent_scout.config import COUNTRY_CURRENCY, get_settings, redact_secrets
 from talent_scout.llm import ask_structured
 from talent_scout.prompts import EXTRACT_SYSTEM
 from talent_scout.schemas.brief import BatchExtraction, MarketStats, PostingFacts
@@ -96,12 +96,12 @@ def analyse_batch(inp: BatchInput) -> dict[str, Any]:
         result = ask_structured(
             BatchExtraction,
             EXTRACT_SYSTEM,
-            f"Target role: {inp['role_context']}\n\nPostings ({len(batch)}):\n\n{text}",
+            f"Target role: {inp['role_context']}\n\nPostings ({len(batch)}):\n<postings>\n{text}\n</postings>",
         )
     except Exception as exc:  # LLM/API/validation failure after all retries
         return {
             "failed_batches": [inp["batch_id"]],
-            "errors": [f"Analysis batch {inp['batch_id']} failed: {exc.__class__.__name__}: {str(exc)[:160]}"],
+            "errors": [redact_secrets(f"Analysis batch {inp['batch_id']} failed: {exc.__class__.__name__}: {str(exc)[:160]}")],
         }
 
     # Keep only items for postings that are really in this batch, once each.

@@ -20,3 +20,5 @@ services:
         sync: false
       - key: LLM_MODEL
         value: anthropic:claude-sonnet-5-5   # cheaper than Opus for a public demo; change in the dashboard if needed
+      - key: LLM_MAX_CONCURRENCY
+        value: "1"                           # free plan: 512 MB and a small CPU share, so analyse one batch at a time

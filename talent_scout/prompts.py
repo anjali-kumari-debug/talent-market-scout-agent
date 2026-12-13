@@ -26,6 +26,17 @@ If clarifying answers already exist and are still vague, ask only about what is 
 Also list the defaults you would assume if you had to proceed without more answers
 (e.g. "Assume software engineer, the most common 'engineer' posting")."""
 
+ANSWER_CHECK_SYSTEM = """You check a recruiter's answers to clarifying questions before a job-market search.
+
+For EVERY numbered answer, return one verdict with the same index:
+- clear: it picks something concrete enough to search on ("Software engineer", "Austin").
+- vague: it does not choose ("depends", "something technical", "a big city").
+- contradictory: it conflicts with the original request or with another answer
+  (e.g. the request says Texas but the answer names a city in another state; two answers name different roles).
+For vague or contradictory answers, write one short follow-up question that would resolve it,
+naming the conflict when there is one. Leave follow_up empty for clear answers.
+Judge only the answers; do not ask about optional preferences (seniority, work mode, pay currency)."""
+
 PLAN_SYSTEM = """You plan a job-postings search for a talent market brief.
 
 Produce:

@@ -92,7 +92,9 @@ def save_run(result: RunResult, folder: str | Path, request: str) -> Path:
     lines = [f"# Run transcript", "", f"**Request:** {request}", ""]
     if qas:
         lines += ["**The agent paused and asked:**", ""]
-        lines += [f"- Q: {qa['question']}\n  - A: {qa['answer']}" for qa in qas]
+        lines += [f"- Q: {qa['question']}\n  - A: {qa['answer']}"
+                  + (f" ({qa['status']}: {qa['issue']})" if qa.get("status", "ok") != "ok" else "")
+                  for qa in qas]
     else:
         lines.append("The request was clear, so the agent did not pause to ask questions.")
     (out / "questions.md").write_text("\n".join(lines) + "\n")

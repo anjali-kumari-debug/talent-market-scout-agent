@@ -1,4 +1,4 @@
-"""Runner (shared by CLI and UI) and the Streamlit app, driven headlessly."""
+"""MOCKED TESTS (scripted fake LLM + fake jobs API; real LangGraph). Runner (shared by CLI and UI) and the Streamlit app, driven headlessly."""
 
 from __future__ import annotations
 
@@ -11,6 +11,9 @@ from streamlit.testing.v1 import AppTest
 from talent_scout.nodes import analyse, brief, clarify, search
 from talent_scout.runner import Runner, save_run
 from tests.fakes import FakeLLM
+
+
+pytestmark = pytest.mark.mocked
 
 APP = str(Path(__file__).resolve().parents[2] / "app.py")
 

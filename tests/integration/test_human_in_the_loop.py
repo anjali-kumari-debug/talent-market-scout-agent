@@ -1,4 +1,4 @@
-"""Human-in-the-loop: real interrupt() pauses and Command(resume=...) resumes.
+"""MOCKED TESTS (scripted fake LLM + fake jobs API; real LangGraph). Human-in-the-loop: real interrupt() pauses and Command(resume=...) resumes.
 
 Covers what makes a pause "proper", beyond the happy path in test_graph_flow:
 - the pause is saved by the checkpointer and nothing downstream runs while paused
@@ -22,6 +22,9 @@ from talent_scout.nodes.clarify import MAX_ANSWER_CHARS, NO_ANSWER, _normalise_a
 from talent_scout.runner import NotPausedError, Runner
 from talent_scout.state import ClarityAssessment
 from tests.fakes import FakeLLM
+
+
+pytestmark = pytest.mark.mocked
 
 APP = str(Path(__file__).resolve().parents[2] / "app.py")
 QUESTIONS = ["Which kind of engineer?", "Which city in Texas?"]

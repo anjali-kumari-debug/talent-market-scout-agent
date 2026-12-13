@@ -51,9 +51,13 @@ def main() -> int:
     runner = Runner()
     print(f"Request: {args.request}")
     result = runner.start(args.request, on_progress=_progress)
+    print(f"Thread id: {result.thread_id}")
     scripted = list(args.answers or [])
     while result.status == "needs_input":
-        print(f"\nThe agent needs a bit more detail (round {result.round} of {result.max_rounds}):")
+        print(f"\n[PAUSED] thread {result.thread_id} is saved and waiting at ask_user.")
+        if result.reasons:
+            print("Why: " + "; ".join(result.reasons))
+        print(f"The agent needs a bit more detail (round {result.round} of {result.max_rounds}):")
         answers = []
         for i, q in enumerate(result.questions, 1):
             if scripted:
@@ -61,6 +65,7 @@ def main() -> int:
                 print(f"  {i}. {q}\n     > {answers[-1]}")
             else:
                 answers.append(input(f"  {i}. {q}\n     > "))
+        print(f"[RESUMING] Command(resume=answers) on thread {result.thread_id}")
         result = runner.resume(result.thread_id, answers, on_progress=_progress)
 
     print("\n" + (result.markdown or "(no brief produced)"))

@@ -26,7 +26,8 @@ calculated in code from real postings and carries the count (and sample posting 
 graph TD
   START([start]) --> intake --> assess_clarity
   assess_clarity -. "unclear & rounds left" .-> ask_user
-  ask_user -- "Command(resume=answers)" --> intake
+  ask_user -- "Command(resume=answers)" --> validate_answers
+  validate_answers --> intake
   assess_clarity -. "clear, or rounds used up" .-> plan_search --> fetch_agent
   fetch_agent -. "tool calls" .-> tools
   tools -. "round cap not hit" .-> fetch_agent
@@ -98,7 +99,7 @@ python -m evals.run_evals   # 10 live agent cases scored against invariants -> e
 | Field | Written by | Read by | Why it exists |
 |---|---|---|---|
 | `raw_request`, `request` | caller, `intake` | most nodes | the request as typed and as structured fields |
-| `clarity`, `clarifications`, `clarify_rounds` | `assess_clarity`, `ask_user` | routing, `intake`, brief | the pause: questions, answers (appended), round cap |
+| `clarity`, `clarifications`, `clarify_rounds`, `pending_answers`, `follow_up_questions` | `assess_clarity`, `ask_user`, `validate_answers` | routing, `intake`, brief | the pause: questions, raw answers, checked answers (appended, with vague/contradictory status), follow-ups, round cap |
 | `search_plan` | `plan_search` | fetch, relevance, brief | titles, location, date window, target count |
 | `messages`, `tool_rounds` | fetch nodes, `ToolNode` | `fetch_agent`, routing | the model ↔ tool conversation and its cost cap |
 | `postings`, `total_available`, `broaden_retries` | `collect_postings`, `broaden` | routing, analysis | unique postings, Adzuna's count, retry counter |

@@ -1,4 +1,4 @@
-"""End-to-end graph tests with a fake LLM and a fake jobs API (no keys, no cost).
+"""MOCKED TESTS (scripted fake LLM + fake jobs API; real LangGraph). End-to-end graph tests with a fake LLM and a fake jobs API (no keys, no cost).
 
 They cover the graph behaviour the assessment scores:
 - clear request goes straight through; ambiguous request pauses and resumes
@@ -21,6 +21,9 @@ from talent_scout.nodes import analyse, brief, clarify, search
 from talent_scout.schemas.brief import MarketBrief, count_sentences
 from tests.fakes import FakeLLM
 
+
+
+pytestmark = pytest.mark.mocked
 
 @pytest.fixture
 def llm(monkeypatch):

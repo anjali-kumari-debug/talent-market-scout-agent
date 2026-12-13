@@ -14,7 +14,7 @@ import uuid
 from langchain_core.messages import AIMessage, HumanMessage
 
 from talent_scout.schemas.brief import BatchExtraction, BriefNarrative, InsightWording, PostingFacts
-from talent_scout.state import ClarityAssessment, HiringRequest, SearchPlan
+from talent_scout.state import AnswerReview, AnswerVerdict, ClarityAssessment, HiringRequest, SearchPlan
 
 
 class FakeLLM:
@@ -24,6 +24,7 @@ class FakeLLM:
         self.always_vague = False           # clarity never satisfied
         self.narrative_summary = "The market for this role is active. Several employers are hiring now."
         self.narrative_invents_number = False
+        self.contradictory_answers: set[str] = set()  # answers the answer-check flags as contradictory
         self.calls: dict[str, int] = {}
 
     # ---- structured output ----
@@ -46,6 +47,17 @@ class FakeLLM:
                 questions=["Which kind of engineer?", "Which city in Texas?"] if vague else [],
                 assumptions_if_proceeding=["Assume software engineer in Austin"],
             )
+
+        if schema is AnswerReview:
+            verdicts = []
+            for idx, answer in re.findall(r"^\[(\d+)\] Q: .*\n\s+A: (.*)$", user, flags=re.M):
+                bad = answer.strip() in self.contradictory_answers
+                verdicts.append(AnswerVerdict(
+                    question_index=int(idx), status="contradictory" if bad else "clear",
+                    reason=f"'{answer.strip()}' is not in Texas" if bad else "specific",
+                    follow_up="You said Texas, but that city is elsewhere. Which Texas city?" if bad else "",
+                ))
+            return AnswerReview(verdicts=verdicts)
 
         if schema is SearchPlan:
             return SearchPlan(title_variants=["Data Analyst"], where="Bangalore", country_code="in",

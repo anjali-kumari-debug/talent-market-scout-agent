@@ -5,7 +5,7 @@ The agent is a single LangGraph `StateGraph` of 12 named nodes:
 
 | Stage | Nodes |
 |---|---|
-| Intake and clarification | `intake → assess_clarity → ask_user` |
+| Intake and clarification | `intake → assess_clarity → ask_user → validate_answers → intake` |
 | Search | `plan_search → fetch_agent ⇄ tools → collect_postings ⇄ broaden` |
 | Analysis | `prepare_batches → analyse_batch ×N → compute_stats` |
 | Output | `write_brief` |

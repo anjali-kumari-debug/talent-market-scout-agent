@@ -245,7 +245,8 @@ def write_brief(state: AgentState) -> dict[str, Any]:
         recommendations=build_recommendations(stats, title),
         outlook=hiring_outlook(stats.demand),
         run_notes=RunNotes(
-            questions_and_answers=[{"question": qa.question, "answer": qa.answer} for qa in state.get("clarifications") or []],
+            questions_and_answers=[{"question": qa.question, "answer": qa.answer, "status": qa.status, "issue": qa.issue}
+                                   for qa in state.get("clarifications") or []],
             search_queries=search_queries(state),
             postings_fetched_unique=stats.demand.n_fetched_unique,
             postings_title_match=stats.demand.n_title_match,

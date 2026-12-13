@@ -55,6 +55,24 @@ class SearchPlan(BaseModel):
     rationale: str = Field(description="One sentence on why this plan fits the request.")
 
 
+class AnswerVerdict(BaseModel):
+    """The LLM's check of ONE clarifying answer."""
+
+    question_index: int = Field(description="The [n] index of the answer being judged, exactly as given.")
+    status: Literal["clear", "vague", "contradictory"] = Field(
+        description="clear: specific enough to search on. vague: does not pick a concrete option. "
+                    "contradictory: conflicts with the original request or with another answer."
+    )
+    reason: str = Field(description="A few words explaining the status.")
+    follow_up: str = Field(description="If not clear: one short question that resolves it. Empty if clear.")
+
+
+class AnswerReview(BaseModel):
+    """The LLM's check of a whole round of answers."""
+
+    verdicts: list[AnswerVerdict]
+
+
 # ---------- Filled in by our code ----------
 
 class QA(BaseModel):
@@ -62,6 +80,9 @@ class QA(BaseModel):
 
     question: str
     answer: str
+    # Set by validate_answers. "ok" until checked (and for older saved runs).
+    status: Literal["ok", "vague", "contradictory", "unanswered"] = "ok"
+    issue: str = ""
 
 
 class Posting(BaseModel):
@@ -101,8 +122,10 @@ class AgentState(TypedDict, total=False):
 
     # Step 2: clarification (human-in-the-loop)
     clarity: ClarityAssessment            # latest verdict from assess_clarity
-    clarifications: Annotated[list[QA], operator.add]  # every Q&A, for run notes
+    clarifications: Annotated[list[QA], operator.add]  # every CHECKED Q&A, for run notes
     clarify_rounds: int                   # how many times we paused to ask
+    pending_answers: list[QA]             # this round's raw answers, waiting for validate_answers
+    follow_up_questions: list[str]        # re-asks for vague/contradictory answers (latest round only)
 
     # Step 3: plan and gather
     search_plan: SearchPlan

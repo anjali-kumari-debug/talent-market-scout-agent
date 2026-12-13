@@ -39,7 +39,9 @@ def render_markdown(b: MarketBrief) -> str:
     lines += ["", "## Run notes", ""]
     if n.questions_and_answers:
         lines.append("**Clarifying questions**")
-        lines += [f"- Q: {qa['question']}  \n  A: {qa['answer']}" for qa in n.questions_and_answers]
+        lines += [f"- Q: {qa['question']}  \n  A: {qa['answer']}"
+                  + (f" _({qa['status']}: {qa['issue']})_" if qa.get("status", "ok") != "ok" else "")
+                  for qa in n.questions_and_answers]
         lines.append("")
     lines += [
         f"- Postings: {n.postings_fetched_unique} unique fetched, {n.postings_title_match} title-matched, "

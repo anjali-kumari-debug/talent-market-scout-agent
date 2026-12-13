@@ -13,7 +13,7 @@ from langgraph.prebuilt import ToolNode
 
 from talent_scout.nodes.analyse import analyse_batch, compute_stats, fan_out_batches, prepare_batches
 from talent_scout.nodes.brief import write_brief
-from talent_scout.nodes.clarify import ask_user, assess_clarity, intake, route_after_clarity
+from talent_scout.nodes.clarify import ask_user, assess_clarity, intake, route_after_clarity, validate_answers
 from talent_scout.nodes.search import (
     TOOLS,
     broaden,
@@ -51,6 +51,7 @@ def build_graph(checkpointer=None):
     g.add_node("intake", intake)
     g.add_node("assess_clarity", assess_clarity)
     g.add_node("ask_user", ask_user)          # the human-in-the-loop pause
+    g.add_node("validate_answers", validate_answers)  # vague / contradictory answer check
 
     # Step 3: plan and gather
     g.add_node("plan_search", plan_search)
@@ -70,7 +71,8 @@ def build_graph(checkpointer=None):
 
     # Decision 1: request clear? -> skip the pause, or ask the user.
     g.add_conditional_edges("assess_clarity", route_after_clarity, ["ask_user", "plan_search"])
-    g.add_edge("ask_user", "intake")          # re-parse the request with the answers
+    g.add_edge("ask_user", "validate_answers")
+    g.add_edge("validate_answers", "intake")  # re-parse the request with the checked answers
 
     g.add_edge("plan_search", "fetch_agent")
     g.add_conditional_edges("fetch_agent", route_after_fetch_agent, ["tools", "collect_postings"])

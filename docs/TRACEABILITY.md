@@ -7,7 +7,7 @@ Last reviewed: 2026-12-13. No live API run has happened yet, so nothing is marke
 | # | Requirement (paraphrased) | Implementation | Evidence (tests / artefacts) | Status |
 |---|---|---|---|---|
 | R1 | Build the agent as a LangGraph state graph using LangChain | `talent_scout/graph.py`, `talent_scout/state.py` | `tests/integration/test_graph_flow.py` | ✅ |
-| R2 | Ask clarifying questions for vague requests, pause, and resume with the user's answers | `nodes/clarify.py` (`ask_user` uses `interrupt`), `runner.py` (`Command(resume=)`), `InMemorySaver` in `graph.py` | graph-flow pause/resume tests; Streamlit AppTest | ✅ |
+| R2 | Ask clarifying questions for vague requests, pause, and resume with the user's answers | `nodes/clarify.py` (`ask_user` uses `interrupt`), `runner.py` (`Command(resume=)`), `InMemorySaver` in `graph.py` | `tests/integration/test_phase2_clarification.py` (mocked), HITL and graph-flow tests; Streamlit AppTest | ✅ |
 | R3 | Use conditional edges for the routing decisions (clarify or proceed; enough data or broaden) | `route_after_clarity`, `route_enough_postings`, `route_after_fetch_agent`, `route_after_tools`, `fan_out_batches` | `tests/unit/test_dedupe_and_routing.py`, graph-flow tests | ✅ |
 | R4 | Expose the jobs API as a tool that the model chooses to call | `tools/adzuna.py` (`@tool search_jobs`), `nodes/search.py` (`bind_tools`, `ToolNode`) | `tests/unit/test_adzuna_tool.py`; fake LLM issues tool calls | 🟡 real Adzuna params unverified |
 | R5 | Retry or broaden the search a bounded number of times when results are too few | `broaden`, `MAX_BROADEN_RETRIES=2` | graph test "few postings, 2 retries, limited-data note" | ✅ |

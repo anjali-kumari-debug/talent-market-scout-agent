@@ -87,8 +87,10 @@ def check_environment() -> list[str]:
         key = PROVIDER_KEY_ENV.get(provider_of(model_id))
         if key and not os.getenv(key):
             problems.append(f"{key} is not set (needed for {model_id}).")
-    if not (s.adzuna_app_id and s.adzuna_app_key):
-        problems.append("ADZUNA_APP_ID / ADZUNA_APP_KEY are not set.")
+    missing = [name for name, value in (("ADZUNA_APP_ID", s.adzuna_app_id), ("ADZUNA_APP_KEY", s.adzuna_app_key))
+               if not value]
+    if missing:  # name only what is actually missing
+        problems.append(f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not set.")
     return problems
 
 

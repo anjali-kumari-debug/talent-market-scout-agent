@@ -165,3 +165,20 @@ def test_markdown_shows_warnings_section():
     )
     md = render_markdown(brief)
     assert "**Warnings**" in md and "limited data" in md
+
+
+def test_missing_key_message_names_only_the_missing_adzuna_value(monkeypatch):
+    """Regression: with the ID set and the key empty, the message must not claim the ID is missing."""
+    from talent_scout import config
+    from talent_scout.llm import check_environment
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("ADZUNA_APP_ID", "abc12345")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "")
+    config.get_settings.cache_clear()
+    problems = " ".join(check_environment())
+    assert "ADZUNA_APP_KEY" in problems and "ADZUNA_APP_ID" not in problems
+    monkeypatch.setenv("ADZUNA_APP_ID", "")
+    config.get_settings.cache_clear()
+    problems = " ".join(check_environment())
+    assert "ADZUNA_APP_ID" in problems and "ADZUNA_APP_KEY" in problems
+    config.get_settings.cache_clear()

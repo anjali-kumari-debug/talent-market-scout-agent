@@ -1,8 +1,8 @@
 {
   "meta": {
     "mode": "offline",
-    "generated_at": "2026-12-13 13:36:59 IST",
-    "git": "b299ceb (uncommitted changes)",
+    "generated_at": "2026-12-13 13:39:51 IST",
+    "git": "059499b (uncommitted changes)",
     "python": "3.13.16",
     "command": "python -m evals.harness"
   },
@@ -18,19 +18,19 @@
   },
   "pytest": {
     "exit_code": 0,
-    "duration_s": 8.2,
+    "duration_s": 8.6,
     "summary": [
-      "272 passed, 4 deselected in 7.53s"
+      "273 passed, 4 deselected in 7.93s"
     ],
-    "total": 272,
-    "passed": 272,
+    "total": 273,
+    "passed": 273,
     "failed": [],
     "skipped": 0,
     "by_area": [
       {
         "area": "01 Unit: analytics, normalisation, validation, routing",
-        "tests": 83,
-        "passed": 83,
+        "tests": 84,
+        "passed": 84,
         "failed": [],
         "skipped": 0
       },

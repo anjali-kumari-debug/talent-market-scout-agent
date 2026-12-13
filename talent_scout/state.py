@@ -1,0 +1,114 @@
+"""Graph state and the Pydantic models stored in it.
+
+Two kinds of models live here:
+- Models the LLM fills in (HiringRequest, ClarityAssessment, SearchPlan). Their
+  schemas are kept simple (no min/max constraints) because the API's structured
+  output feature does not accept every JSON-schema constraint. Limits such as
+  "1-3 questions" are enforced in code afterwards, where we control the outcome.
+- Models our own code fills in (Posting, QA).
+"""
+
+from __future__ import annotations
+
+import operator
+from typing import Annotated, Literal, Optional, TypedDict
+
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+from pydantic import BaseModel, Field
+
+
+# ---------- Filled in by the LLM ----------
+
+class HiringRequest(BaseModel):
+    """The hiring request, normalised from the user's free text (and answers)."""
+
+    role: Optional[str] = Field(None, description="Job role as the user means it, e.g. 'Software Engineer'. None if not given.")
+    location: Optional[str] = Field(None, description="City, region or country to search, e.g. 'Bangalore'. None if not given.")
+    country_code: Optional[str] = Field(None, description="ISO 3166-1 alpha-2 code of the location's country, lowercase, e.g. 'in', 'us', 'gb'.")
+    seniority: Optional[Literal["intern", "junior", "mid", "senior", "lead", "any"]] = None
+    work_mode: Optional[Literal["remote", "hybrid", "onsite", "any"]] = None
+    currency: Optional[str] = Field(None, description="ISO 4217 code if the user asked for one, e.g. 'USD'.")
+
+
+class ClarityAssessment(BaseModel):
+    """The LLM's verdict on whether we can search without asking the user."""
+
+    is_clear: bool = Field(description="True only if role and location are specific enough to search.")
+    reasons: list[str] = Field(description="Why the request is or is not clear.")
+    questions: list[str] = Field(description="1-3 targeted questions to ask if not clear; empty if clear.")
+    assumptions_if_proceeding: list[str] = Field(
+        description="Defaults we would assume if we had to proceed without further answers."
+    )
+
+
+class SearchPlan(BaseModel):
+    """What to search for. Drafted by the LLM, bounded by code."""
+
+    title_variants: list[str] = Field(description="1-4 job titles employers use for this role, most common first.")
+    where: str = Field(description="Location text for the jobs API; empty string means the whole country.")
+    country_code: str = Field(description="ISO 3166-1 alpha-2, lowercase.")
+    max_days_old: int = Field(description="Only postings from the last N days (7-90).")
+    target_postings: int = Field(description="How many unique postings we aim to collect (50-300).")
+    rationale: str = Field(description="One sentence on why this plan fits the request.")
+
+
+# ---------- Filled in by our code ----------
+
+class QA(BaseModel):
+    """One clarifying question and the user's answer (kept for the brief's run notes)."""
+
+    question: str
+    answer: str
+
+
+class Posting(BaseModel):
+    """One job posting, normalised from the Adzuna response."""
+
+    id: str
+    title: str
+    company: Optional[str] = None
+    location: Optional[str] = None
+    salary_min: Optional[float] = None
+    salary_max: Optional[float] = None
+    # Adzuna estimates pay for postings that don't state it. Predicted pay is
+    # NOT disclosed pay, so we track it to exclude it from pay statistics.
+    salary_is_predicted: bool = False
+    created: Optional[str] = None
+    description: str = ""
+    contract_time: Optional[str] = None
+    category: Optional[str] = None
+    redirect_url: Optional[str] = None
+    source_query: str = ""  # which search produced it (traceability)
+
+
+# ---------- The graph state ----------
+
+class AgentState(TypedDict, total=False):
+    """Everything the graph knows. Each node reads some fields and returns updates.
+
+    Fields with `Annotated[..., reducer]` are *merged* across updates instead of
+    overwritten: `operator.add` appends lists, `add_messages` appends chat
+    messages (and replaces a message with the same id).
+    """
+
+    # Step 1: intake
+    raw_request: str                      # exactly what the user typed
+    request: HiringRequest                # structured version of it
+
+    # Step 2: clarification (human-in-the-loop)
+    clarity: ClarityAssessment            # latest verdict from assess_clarity
+    clarifications: Annotated[list[QA], operator.add]  # every Q&A, for run notes
+    clarify_rounds: int                   # how many times we paused to ask
+
+    # Step 3: plan and gather
+    search_plan: SearchPlan
+    messages: Annotated[list[AnyMessage], add_messages]  # fetch agent's tool-calling conversation
+    tool_rounds: int                      # model->tool cycles in the current fetch attempt
+    postings: list[Posting]               # unique postings collected so far
+    broaden_retries: int                  # times we broadened (spec: max 2)
+
+    # Bookkeeping that ends up in the brief's run notes
+    assumptions: Annotated[list[str], operator.add]
+    notes: Annotated[list[str], operator.add]
+    errors: Annotated[list[str], operator.add]

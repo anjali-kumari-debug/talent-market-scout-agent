@@ -21,13 +21,13 @@ def check_brief(brief: MarketBrief, stats: MarketStats, country_code: str) -> li
 
     n_sent = count_sentences(brief.summary)
     add("summary has 2-3 sentences", 2 <= n_sent <= 3, f"{n_sent} sentences")
-    add("exactly one valid outlook", brief.outlook.rating in {"Favourable", "Competitive", "Hard to fill"},
+    add("exactly one valid outlook", brief.outlook.rating in {"Favourable", "Competitive", "Hard to fill", "Insufficient data"},
         brief.outlook.rating)
     add("every insight has n > 0 and a tag",
         all(i.n_postings > 0 and i.confidence in {"High", "Medium", "Low"} for i in brief.insights)
         or stats.demand.n_relevant == 0)
 
-    bad = [i.id for i in brief.insights if not numbers_allowed(i.statement, i.facts)]
+    bad = [i.id for i in brief.insights if not numbers_allowed(i.statement, i.facts, i.labels)]
     add("insight numbers trace to their facts", not bad, ", ".join(bad))
 
     # Numbers in the brief equal the independently computed statistics.

@@ -10,6 +10,7 @@ Signals (points):
   seniority    >= 50% of postings are senior/lead -> 1
 
 Total 0-2 Favourable, 3-4 Competitive, 5-6 Hard to fill.
+Zero relevant postings: "Insufficient data" (no evidence is not an easy market).
 """
 
 from __future__ import annotations
@@ -21,6 +22,11 @@ LIMITATION = "Demand-side proxy: job postings show employer demand, not how much
 
 def hiring_outlook(d: DemandStats) -> HiringOutlook:
     n = d.n_relevant
+    if n == 0:
+        # No postings is no evidence: don't let a score of 0 read as "Favourable".
+        return HiringOutlook(rating="Insufficient data", score=0,
+                             reason="No relevant postings were found, so no outlook can be given.",
+                             signals=["0 relevant postings", LIMITATION])
     scored: list[tuple[int, str]] = []
 
     volume = 2 if n >= 200 else 1 if n >= 50 else 0

@@ -161,12 +161,17 @@ Scored from observable demand signals:
 | ≥40% of postings are 7 days old or newer | 1 |
 | ≥50% of roles are senior or lead | 1 |
 
-A score of 0–2 is **Favourable**, 3–4 **Competitive**, 5–6 **Hard to fill**. Job postings measure demand only:
+A score of 0–2 is **Favourable**, 3–4 **Competitive**, 5–6 **Hard to fill**. With zero relevant postings the
+rating is **Insufficient data**: no evidence is not the same as an easy market. Job postings measure demand only:
 there is no talent-supply data, so every brief states that the outlook is a demand-side proxy.
 
 ### Number-traceability guard
 The LLM rewrites insight sentences for readability. Every number in a rewritten sentence must match a number in
 that insight's computed facts. If it doesn't, the plain computed sentence is kept and the run notes say so.
+- Label phrases ("P25", "middle 50%", "last 7 days", "top 5") and names with digits ("AWS S3", "3M") are
+  removed before checking; they are not statistics.
+- Quantities written as words ("twelve", "dozens", "lakh") are rejected, because they can't be checked.
+- No bare number is allowed by default (an earlier version allowed 25/30/50/75, which let "25% ask for SQL" through).
 
 ### Error handling
 | Failure | Behaviour |

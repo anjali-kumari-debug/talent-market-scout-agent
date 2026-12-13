@@ -40,8 +40,19 @@ from talent_scout.schemas.brief import (
 from talent_scout.state import AgentState, Posting
 
 MIN_PAY_FOR_BAND = 3  # fewer disclosed salaries than this: no band, just a note
-# Numbers that may appear in text without being "data" (P25/P75, "last 7 days", "top 5").
-ALWAYS_ALLOWED = {1, 2, 3, 5, 7, 25, 30, 50, 75}
+# Fixed PHRASES whose numbers are labels, not data. They are removed before the
+# check. (Allowing the bare numbers instead would let "25% ask for SQL" through.)
+LABEL_PHRASES = re.compile(
+    r"\bP(?:25|50|75)\b|\b(?:25th|50th|75th) percentile\b|\bmiddle 50\s?%|\binterquartile\b"
+    r"|\b(?:last|past) 7 days\b|\btop (?:3|5|10|three|five|ten)\b",
+    re.IGNORECASE,
+)
+# Quantities written as words can't be checked against facts, so they are rejected.
+NUMBER_WORDS = re.compile(
+    r"\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty"
+    r"|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|lakhs?|crores?|dozens?)\b",
+    re.IGNORECASE,
+)
 
 
 def _money(v: float) -> str:
@@ -60,11 +71,13 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
     sample_ids = [p.id for p in relevant[:5]]
     insights: list[Insight] = []
 
-    def add(id_, dim, statement, n, caveats, evidence, facts):
+    def add(id_, dim, statement, n, caveats, evidence, facts, labels=()):
+        if n <= 0:
+            return  # an insight must rest on at least one posting
         level, reason = score_confidence(n, caveats)
         insights.append(Insight(
             id=id_, dimension=dim, statement=statement, n_postings=n, confidence=level,
-            confidence_reason=reason, evidence_posting_ids=evidence, facts=facts,
+            confidence_reason=reason, evidence_posting_ids=evidence, facts=facts, labels=list(labels),
         ))
 
     n = d.n_relevant
@@ -92,7 +105,8 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
             f"Top hiring employers are {names}; the top five account for {top5}% of postings.",
             n, coverage,
             [p.id for p in relevant if p.company == top[0].name][:5],
-            {"top5_share_pct": top5, **{f"employer_{i + 1}_postings": e.n_postings for i, e in enumerate(top)}})
+            {"top5_share_pct": top5, **{f"employer_{i + 1}_postings": e.n_postings for i, e in enumerate(top)}},
+            labels=[e.name for e in top])
 
     if pay.median is not None:
         add("pay_range", "compensation",
@@ -117,7 +131,8 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
             f"The most requested skills are {listed} of relevant postings.",
             stats.n_with_facts or n, coverage, top[0].evidence_ids,
             {f"skill_{i + 1}_pct": _pct(s.share) for i, s in enumerate(top)}
-            | {f"skill_{i + 1}_postings": s.n_postings for i, s in enumerate(top)})
+            | {f"skill_{i + 1}_postings": s.n_postings for i, s in enumerate(top)},
+            labels=[s.skill for s in top])
 
     known_modes = {k: v for k, v in d.work_mode_mix.items() if k != "unknown"}
     stated = sum(known_modes.values())
@@ -139,8 +154,18 @@ def numbers_in(text: str) -> list[float]:
     return [float(m.replace(",", "")) for m in _NUMBER.findall(text)]
 
 
-def numbers_allowed(text: str, facts: dict[str, Any]) -> bool:
-    allowed = {float(v) for v in facts.values() if isinstance(v, (int, float))} | {float(v) for v in ALWAYS_ALLOWED}
+def numbers_allowed(text: str, facts: dict[str, Any], labels: list[str] | tuple[str, ...] = ()) -> bool:
+    """True if every number in `text` is one of the facts (small rounding tolerance).
+
+    `labels` (employer, skill, role and location names) are removed first:
+    "AWS S3" or "3M" contain digits but are not statistics.
+    """
+    for label in sorted((lb for lb in labels if lb), key=len, reverse=True):
+        text = re.sub(re.escape(label), " ", text, flags=re.IGNORECASE)
+    text = LABEL_PHRASES.sub(" ", text)
+    if NUMBER_WORDS.search(text):
+        return False
+    allowed = {float(v) for v in facts.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
     for num in numbers_in(text):
         if not any(abs(num - a) <= max(0.5, abs(a) * 0.005) for a in allowed):
             return False
@@ -164,9 +189,15 @@ def template_summary(role: str, location: str, stats: MarketStats) -> str:
 
 
 def candidate_titles(relevant: list[Posting], role: str) -> list[str]:
-    counts = Counter(" ".join(p.title.split()).title() for p in relevant if p.title)
-    titles = [t for t, _ in counts.most_common(5)]
-    return titles or [role.title()]
+    """Most common posted titles. Counted case-insensitively, shown as employers
+    wrote them most often (so "Data Analyst II" and "SQL Developer" keep their caps)."""
+    by_key: dict[str, Counter] = {}
+    for p in relevant:
+        title = " ".join(p.title.split())
+        if title:
+            by_key.setdefault(title.lower(), Counter())[title] += 1
+    ranked = sorted(by_key.values(), key=lambda c: -sum(c.values()))[:5]
+    return [c.most_common(1)[0][0] for c in ranked] or [role]
 
 
 def build_recommendations(stats: MarketStats, title: str) -> Recommendations:
@@ -213,13 +244,14 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             narrative = ask_structured(BriefNarrative, NARRATIVE_SYSTEM, _narrative_input(role, location, insights, titles))
             wording = {w.insight_id: w.statement for w in narrative.insights}
             all_facts = {f"{i.id}.{k}": v for i in insights for k, v in i.facts.items()}
+            all_labels = [role, location] + [lb for i in insights for lb in i.labels]
             for ins in insights:
                 text = wording.get(ins.id, "").strip()
-                if text and numbers_allowed(text, ins.facts):
+                if text and numbers_allowed(text, ins.facts, ins.labels):
                     ins.statement = text
                 elif text:
                     notes.append(f"Kept the computed wording for '{ins.id}': the rewrite used numbers not in its evidence.")
-            if 2 <= count_sentences(narrative.summary) <= 3 and numbers_allowed(narrative.summary, all_facts):
+            if 2 <= count_sentences(narrative.summary) <= 3 and numbers_allowed(narrative.summary, all_facts, all_labels):
                 summary = narrative.summary.strip()
             else:
                 notes.append("Kept the computed summary: the rewrite failed the length or number check.")

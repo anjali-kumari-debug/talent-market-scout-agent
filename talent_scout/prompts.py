@@ -100,6 +100,7 @@ Rules:
 - Rewrite each insight as ONE clear, specific sentence for a client. Keep the same insight_id.
 - Use ONLY numbers that appear in that insight's facts, written exactly as given (you may add thousands
   separators). Do not round, convert, estimate or invent numbers. Do not use "lakh", "k" or currency symbols.
+  Write every quantity in digits, never in words ("12", not "twelve"; no "dozens", "hundreds").
 - Summary: 2-3 sentences on the market for this role and location, using only numbers from the facts.
 - Do not overstate: if an insight's confidence is Low, phrase it as directional ("early signal", "limited data").
 - recommended_title: pick the best job-ad title from the candidate titles provided (copy one exactly)."""

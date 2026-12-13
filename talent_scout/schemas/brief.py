@@ -14,7 +14,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 Confidence = Literal["High", "Medium", "Low"]
-OutlookRating = Literal["Favourable", "Competitive", "Hard to fill"]
+OutlookRating = Literal["Favourable", "Competitive", "Hard to fill", "Insufficient data"]
 
 
 # ---------- LLM extraction (one batch of postings at a time) ----------
@@ -113,6 +113,10 @@ class Insight(BaseModel):
     evidence_posting_ids: list[str] = []
     facts: dict[str, float | int | str] = Field(
         default_factory=dict, description="The exact numbers the statement may use."
+    )
+    labels: list[str] = Field(
+        default_factory=list,
+        description="Names in this insight (employers, skills) whose digits are not statistics, e.g. 'AWS S3'.",
     )
 
 

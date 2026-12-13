@@ -5,7 +5,8 @@ from __future__ import annotations
 from talent_scout.schemas.brief import MarketBrief
 
 BADGE = {"High": "🟢 High", "Medium": "🟡 Medium", "Low": "⚪ Low"}
-OUTLOOK = {"Favourable": "🟢 Favourable", "Competitive": "🟠 Competitive", "Hard to fill": "🔴 Hard to fill"}
+OUTLOOK = {"Favourable": "🟢 Favourable", "Competitive": "🟠 Competitive", "Hard to fill": "🔴 Hard to fill",
+           "Insufficient data": "⚪ Insufficient data"}
 
 
 def render_markdown(b: MarketBrief) -> str:

@@ -378,11 +378,23 @@ Bugs these evaluations found, all fixed with regression tests:
   and keying memory by session or a typed name would be unsafe or useless.
 
 ## 17. Deployment
-**Not deployed.** The repo is prepared for Streamlit Community Cloud:
-- `.streamlit/config.toml` and `.python-version`;
-- `.streamlit/secrets.toml.example`, whose keys go into App settings → Secrets.
+**Not deployed yet.** The repo is ready for two hosts.
 
-No public link exists.
+**Render** (`render.yaml` Blueprint):
+1. In Render, choose **New → Blueprint** and select this GitHub repository.
+2. When asked, enter `ANTHROPIC_API_KEY`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`. They are stored by Render, never
+   in the repo.
+3. Render installs `requirements.txt`, uses Python from `.python-version`, and starts
+   `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`. The health check is `/_stcore/health`.
+
+**Streamlit Community Cloud:** uses `.streamlit/config.toml` and `.python-version`; the keys from
+`.streamlit/secrets.toml.example` go into App settings → Secrets.
+
+Limitations of a deployment:
+- Paused runs are held in memory and are lost when the service restarts or sleeps. The free Render plan sleeps
+  after inactivity.
+- Anyone with the link can start runs, which spend the deployer's LLM credit. Set a spending limit in the
+  Anthropic console.
 
 ## 18. Data attribution
 Job postings and salary data are provided by the **Adzuna API** (https://www.adzuna.com), credited in every

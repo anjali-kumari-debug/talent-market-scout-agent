@@ -1,0 +1,22 @@
+# Render Blueprint: deploys the Streamlit UI as one web service.
+# Secrets are NOT stored here: `sync: false` makes Render ask for each value in its dashboard.
+services:
+  - type: web
+    name: talent-market-scout
+    runtime: python
+    plan: free                 # free instances sleep when idle; first load after a sleep takes ~1 minute
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    # Render routes traffic to $PORT; Streamlit must listen on all interfaces.
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: anthropic:claude-sonnet-5-5   # cheaper than Opus for a public demo; change in the dashboard if needed

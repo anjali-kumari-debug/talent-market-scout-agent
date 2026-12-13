@@ -14,7 +14,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
 Confidence = Literal["High", "Medium", "Low"]
-OutlookRating = Literal["Favourable", "Competitive", "Hard to fill", "Insufficient data"]
+OutlookRating = Literal["Favourable", "Competitive", "Hard to fill"]
 
 
 # ---------- LLM extraction (one batch of postings at a time) ----------
@@ -134,6 +134,13 @@ class MarketStats(BaseModel):
 
 # ---------- The brief ----------
 
+class EvidenceRef(BaseModel):
+    """One source posting behind an insight: its id and the URL of the original ad."""
+
+    posting_id: str
+    url: Optional[str] = None
+
+
 class Insight(BaseModel):
     id: str
     dimension: Literal["demand", "compensation", "skills"]
@@ -142,6 +149,7 @@ class Insight(BaseModel):
     confidence: Confidence
     confidence_reason: str
     evidence_posting_ids: list[str] = []
+    evidence: list[EvidenceRef] = []  # same ids as evidence_posting_ids, with source URLs
     facts: dict[str, float | int | str] = Field(
         default_factory=dict, description="The exact numbers the statement may use."
     )
@@ -168,10 +176,13 @@ class Recommendations(BaseModel):
 
 
 class HiringOutlook(BaseModel):
-    rating: OutlookRating
-    reason: str
+    rating: OutlookRating                # always exactly one of the three
+    reason: str                          # one line
     signals: list[str]
     score: int
+    confidence: Confidence = "Low"
+    provisional: bool = False            # True when the evidence is too thin for a real conclusion
+    caveat: Optional[str] = None
 
 
 class RunNotes(BaseModel):
@@ -186,7 +197,9 @@ class RunNotes(BaseModel):
     broaden_retries: int
     search_funnel: dict[str, int] = {}       # raw -> duplicates -> unique -> relevant counts (SearchCounts)
     llm_irrelevant: int = 0                  # analysed postings the LLM judged off-target (stage 2)
-    extraction_audit: dict[str, int] = {}    # LLM output rejected by code (invented ids, unsupported skills...)
+    extraction_audit: dict[str, int] = {}
+    # Who wrote the sentences. Numbers always come from code either way.
+    wording: Literal["llm", "llm_partial", "deterministic_fallback"] = "deterministic_fallback"    # LLM output rejected by code (invented ids, unsupported skills...)
     assumptions: list[str]
     limitations: list[str]
     warnings: list[str] = []  # run-specific issues that weaken findings (limited data, partial batches)

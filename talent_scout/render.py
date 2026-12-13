@@ -5,8 +5,7 @@ from __future__ import annotations
 from talent_scout.schemas.brief import MarketBrief
 
 BADGE = {"High": "🟢 High", "Medium": "🟡 Medium", "Low": "⚪ Low"}
-OUTLOOK = {"Favourable": "🟢 Favourable", "Competitive": "🟠 Competitive", "Hard to fill": "🔴 Hard to fill",
-           "Insufficient data": "⚪ Insufficient data"}
+OUTLOOK = {"Favourable": "🟢 Favourable", "Competitive": "🟠 Competitive", "Hard to fill": "🔴 Hard to fill"}
 
 
 def render_markdown(b: MarketBrief) -> str:
@@ -14,9 +13,14 @@ def render_markdown(b: MarketBrief) -> str:
     lines = [
         f"# Talent Market Brief: {b.role}, {b.location}",
         "",
+        *(["> **Deterministic fallback brief:** the LLM wording failed validation, so all text below "
+           "comes from fixed templates over the verified numbers.", ""]
+          if b.run_notes.wording == "deterministic_fallback" else []),
         b.summary,
         "",
-        f"**Hiring outlook: {OUTLOOK[b.outlook.rating]}**. {b.outlook.reason}",
+        f"**Hiring outlook: {OUTLOOK[b.outlook.rating]}** ({b.outlook.confidence} confidence"
+        f"{', provisional' if b.outlook.provisional else ''}). {b.outlook.reason}"
+        + (f"  \n_{b.outlook.caveat}_" if b.outlook.caveat else ""),
         "",
         "## Insights",
         "",

@@ -118,7 +118,8 @@ def test_every_insight_has_evidence_and_a_computed_confidence(llm, fake_adzuna):
 
 def test_zero_postings_give_insufficient_data_not_favourable():
     o = hiring_outlook(DemandStats(n_fetched_unique=0, n_title_match=0, n_analysed=0, n_relevant=0))
-    assert o.rating == "Insufficient data" and "no outlook" in o.reason
+    # Phase 7 spec: exactly one of the 3 ratings; no evidence -> provisional "Competitive", Low, with a caveat.
+    assert o.rating == "Competitive" and o.provisional and o.confidence == "Low" and o.caveat
 
 
 def test_no_insight_is_built_on_zero_postings():

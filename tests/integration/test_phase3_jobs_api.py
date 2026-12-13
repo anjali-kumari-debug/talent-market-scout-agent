@@ -177,7 +177,7 @@ def test_api_failure_never_becomes_synthetic_jobs(llm, fake_adzuna):
     state = graph.get_state(cfg).values
     assert state["postings"] == [] and all(r.n_results == 0 for r in state["search_log"])
     b = state["brief"]
-    assert b.run_notes.postings_relevant == 0 and b.outlook.rating == "Insufficient data"
+    assert b.run_notes.postings_relevant == 0 and b.outlook.provisional and b.outlook.confidence == "Low"
     assert any("HTTP 503" in e for e in b.run_notes.errors)       # the real outcome is reported
 
 

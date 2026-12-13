@@ -27,6 +27,7 @@ from talent_scout.prompts import NARRATIVE_SYSTEM
 from talent_scout.render import render_markdown
 from talent_scout.schemas.brief import (
     BriefNarrative,
+    EvidenceRef,
     Insight,
     MarketBrief,
     MarketStats,
@@ -226,6 +227,29 @@ def search_queries(state: AgentState) -> list[str]:
 
 
 ATTRIBUTION = "Job postings and salary data: the Adzuna API (https://www.adzuna.com)."
+CONFIDENCE_NOTE = ("Confidence tags (High/Medium/Low) are rule-based labels from sample size and data quality, "
+                   "not calibrated statistical probabilities.")
+
+
+class EvidenceError(ValueError):
+    """An insight cites a posting that is not in this run's relevant sample."""
+
+
+def attach_evidence(insights: list[Insight], relevant: list[Posting]) -> None:
+    """Add the source URL to every cited posting id (ids come from code, never from the LLM)."""
+    urls = {p.id: p.redirect_url for p in relevant}
+    for ins in insights:
+        ins.evidence = [EvidenceRef(posting_id=i, url=urls.get(i)) for i in ins.evidence_posting_ids]
+
+
+def check_evidence(brief: MarketBrief, valid_ids: set[str]) -> None:
+    """Every cited posting must be a real, relevant posting of this run; no insight without evidence."""
+    for ins in brief.insights:
+        cited = set(ins.evidence_posting_ids) | {e.posting_id for e in ins.evidence}
+        if not cited:
+            raise EvidenceError(f"Insight '{ins.id}' has no evidence postings.")
+        if unknown := cited - valid_ids:
+            raise EvidenceError(f"Insight '{ins.id}' cites unknown posting ids: {sorted(unknown)}.")
 
 
 # ---------- the node ----------
@@ -239,10 +263,12 @@ def write_brief(state: AgentState) -> dict[str, Any]:
     relevant = relevant_postings(state)
 
     insights = build_insights(stats, relevant)
+    attach_evidence(insights, relevant)
     titles = candidate_titles(relevant, role)
     summary = template_summary(role, location, stats)
     title = titles[0]
     notes: list[str] = []
+    accepted = 0  # LLM sentences (insights + summary) that passed the checks
 
     if stats.demand.n_relevant > 0:
         try:
@@ -254,10 +280,12 @@ def write_brief(state: AgentState) -> dict[str, Any]:
                 text = wording.get(ins.id, "").strip()
                 if text and numbers_allowed(text, ins.facts, ins.labels):
                     ins.statement = text
+                    accepted += 1
                 elif text:
                     notes.append(f"Kept the computed wording for '{ins.id}': the rewrite used numbers not in its evidence.")
             if 2 <= count_sentences(narrative.summary) <= 3 and numbers_allowed(narrative.summary, all_facts, all_labels):
                 summary = narrative.summary.strip()
+                accepted += 1
             else:
                 notes.append("Kept the computed summary: the rewrite failed the length or number check.")
             if narrative.recommended_title in titles:
@@ -269,6 +297,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
     limitations = [
         ATTRIBUTION,
         LIMITATION,
+        CONFIDENCE_NOTE,
         "Adzuna returns description snippets, so skill counts are lower bounds.",
         "Pay statistics exclude Adzuna's predicted salaries and use only employer-stated pay.",
     ]
@@ -281,7 +310,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
         summary=summary,
         insights=insights,
         recommendations=build_recommendations(stats, title),
-        outlook=hiring_outlook(stats.demand),
+        outlook=hiring_outlook(stats.demand, coverage_caveats(stats.location_widened, stats.failed_batches)),
         run_notes=RunNotes(
             questions_and_answers=[{"question": qa.question, "answer": qa.answer, "status": qa.status, "issue": qa.issue}
                                    for qa in state.get("clarifications") or []],
@@ -296,6 +325,8 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             search_funnel=state["search_counts"].model_dump() if state.get("search_counts") else {},
             llm_irrelevant=sum(not f.is_relevant for f in state.get("extractions") or []),
             extraction_audit=_sum_audits(state.get("extraction_audit") or []),
+            wording=("llm" if accepted == len(insights) + 1 else "llm_partial" if accepted
+                     else "deterministic_fallback"),
             assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
             limitations=limitations,
             warnings=list(dict.fromkeys(state.get("warnings") or [])),
@@ -304,6 +335,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         ),
     )
+    check_evidence(brief, {p.id for p in relevant})   # a fabricated citation stops the run here
     return {"brief": brief, "brief_markdown": render_markdown(brief), "notes": notes}
 
 

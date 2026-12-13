@@ -167,7 +167,7 @@ def test_empty_responses_give_an_honest_insufficient_evidence_brief(llm, fake_ad
     respond(fake_adzuna, lambda p: [])
     b = run(llm, fake_adzuna)["brief"]
     assert b.run_notes.postings_relevant == 0 and b.insights == []
-    assert b.outlook.rating == "Insufficient data"
+    assert b.outlook.provisional and b.outlook.confidence == "Low" and b.outlook.caveat
     assert b.recommendations.job_title is None and b.recommendations.top_skills == []
     assert b.recommendations.salary_band is None
     assert "insufficient data" in b.summary.lower()

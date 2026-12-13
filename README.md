@@ -162,7 +162,11 @@ Scored from observable demand signals:
 | ≥50% of roles are senior or lead | 1 |
 
 A score of 0–2 is **Favourable**, 3–4 **Competitive**, 5–6 **Hard to fill**. With zero relevant postings the
-rating is **Insufficient data**: no evidence is not the same as an easy market. Job postings measure demand only:
+rating is a documented **provisional "Competitive"** with **Low** confidence and a caveat that no meaningful
+conclusion can be drawn (the neutral middle value; no evidence is not the same as an easy market). With 1–9
+postings, or a widened location / failed batches, the outlook confidence drops and a caveat is shown.
+Confidence tags are rule-based heuristics, **not calibrated probabilities**. The brief never claims verified
+talent scarcity or time-to-hire. Job postings measure demand only:
 there is no talent-supply data, so every brief states that the outlook is a demand-side proxy.
 
 ### Number-traceability guard
@@ -220,7 +224,7 @@ with a warning rather than converted with a guessed rate.
   2) 90-day window, plus a wider area only if the user did not insist on the place. Country, role family and
   seniority are never relaxed. HTTP retries (3 per page) are separate and never count as broadening.
 - **Funnel in every brief:** fetched → duplicates → off-role → wrong seniority → judged irrelevant by the LLM.
-- **Zero postings:** "Insufficient data" outlook, no insights and no recommendations.
+- **Zero postings:** provisional Low-confidence "Competitive" outlook with a caveat, no insights and no recommendations.
 
 ## Known limitations
 - **Data licence and attribution.** Adzuna's terms allow personal and academic research free of charge and

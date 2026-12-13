@@ -1,41 +1,207 @@
 # Talent Market Scout Agent
 
-A human-in-the-loop LangGraph agent that turns a hiring request (e.g. "Data Analyst, Bangalore")
-into an evidence-backed talent market brief built from real job postings.
+A human-in-the-loop **LangGraph** agent that turns a hiring request such as *"Data Analyst, Bangalore"* into a
+short, evidence-backed **talent market brief**. The brief says how many jobs are open, what they pay, which skills
+employers want, and how hard the role will be to hire. It is built from live job postings (Adzuna).
 
-> Status: Day 1. Intake, clarifying pause, search plan, tool-calling fetch, dedupe and the
-> broaden/retry loop are done. Analysis and the structured brief come next.
+**Design rule: the LLM reads and writes words; Python computes every number.** Every figure in the brief is
+calculated in code from real postings and carries the count (and sample posting ids) behind it.
+
+## What it does
+
+1. **Intake:** parses the request into a typed `HiringRequest` (role, location, country, seniority, work mode, currency).
+2. **Clarify (human-in-the-loop):** if the request is ambiguous ("Engineer", "Texas"), the graph **pauses** with
+   `interrupt()`, shows 1–3 targeted questions, and resumes on the same thread with `Command(resume=answers)`.
+3. **Plan and gather:** the LLM drafts a search plan, then **chooses its own tool calls** to the Adzuna `@tool`.
+   Postings are normalised and deduplicated. If too few are relevant, the search is broadened, **at most twice**.
+4. **Analyse:** postings are split into token-aware batches that run **in parallel** (`Send`). The LLM extracts
+   per-posting facts (relevance, skills, seniority, work mode, pay period). Code then computes demand, pay and
+   skill statistics over all postings together.
+5. **Brief:** a Pydantic `MarketBrief` (JSON) plus Markdown, with a summary, insights (each with a confidence tag and
+   posting count), recommendations, the hiring outlook and run notes.
+
+## Graph
+
+```mermaid
+graph TD
+  START([start]) --> intake --> assess_clarity
+  assess_clarity -. "unclear & rounds left" .-> ask_user
+  ask_user -- "Command(resume=answers)" --> intake
+  assess_clarity -. "clear, or rounds used up" .-> plan_search --> fetch_agent
+  fetch_agent -. "tool calls" .-> tools
+  tools -. "round cap not hit" .-> fetch_agent
+  tools -. "round cap hit" .-> collect_postings
+  fetch_agent -. "done" .-> collect_postings
+  collect_postings -. "too few relevant & retries < 2" .-> broaden --> fetch_agent
+  collect_postings -. "enough, or retries used up" .-> prepare_batches
+  prepare_batches -. "Send × N batches" .-> analyse_batch --> compute_stats
+  prepare_batches -. "nothing to analyse" .-> compute_stats
+  compute_stats --> write_brief --> END([end])
+```
+
+The two required decisions are conditional edges: `route_after_clarity` (clarify or skip) and
+`route_enough_postings` (enough postings, or broaden and fetch again). Print the live graph with
+`python -m talent_scout --show-graph`.
 
 ## Setup
 
 Requires Python 3.10+.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+git clone <this repo> && cd Talent-Scout-ai
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env    # then add your Anthropic and Adzuna keys
+cp .env.example .env      # add ANTHROPIC_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY
 ```
+
+- **Adzuna** keys are free: <https://developer.adzuna.com>.
+- **LLM provider** is configurable with `LLM_MODEL="provider:model"` (default `anthropic:claude-opus-5-5`). Any
+  LangChain chat model works if it supports tool calling and structured output. The app checks the model's
+  capability profile at startup and refuses models that lack either. For other providers, install their package
+  (e.g. `langchain-openai`) and set that provider's key.
 
 ## Run
 
 ```bash
-python -m talent_scout "Data Analyst, Bangalore"   # clear: goes straight through
-python -m talent_scout "Engineer, Texas"           # ambiguous: pauses and asks
-python -m talent_scout --show-graph                # print the graph as Mermaid
-pytest                                              # offline tests (fake LLM + fake API)
+python -m talent_scout "Data Analyst, Bangalore"                     # clear: goes straight through
+python -m talent_scout "Engineer, Texas"                             # ambiguous: pauses and asks you
+python -m talent_scout "Engineer, Texas" --answers "Software" "Austin" --save samples/ambiguous_engineer_texas
+streamlit run app.py                                                 # web UI (handles the pause)
 ```
 
-## Graph (so far)
+## Tests and evaluation
 
-```mermaid
-graph TD;
-  START --> intake --> assess_clarity
-  assess_clarity -. unclear .-> ask_user -->|resume with answers| intake
-  assess_clarity -. clear .-> plan_search --> fetch_agent
-  fetch_agent -. tool calls .-> tools -.-> fetch_agent
-  fetch_agent -. done .-> collect_postings
-  tools -. round cap .-> collect_postings
-  collect_postings -. too few, retries left .-> broaden --> fetch_agent
-  collect_postings -. enough / retries used up .-> END
+```bash
+pytest               # 53 offline tests: fake LLM + fake HTTP, no keys, no cost (~1 s)
+pytest -m live       # smoke tests against the real Adzuna API and LLM (needs .env)
+python -m evals.run_evals   # 10 live agent cases scored against invariants -> evals/results.md
+```
+
+- **Unit tests:** salary normalisation, skills, relevance, batching, confidence, outlook, number guard, Adzuna tool.
+- **Integration tests:** run the whole graph, covering:
+  - pause and resume, and vague answers;
+  - the broaden limit;
+  - more than 200 postings, batched with `Send`;
+  - a failed batch, an API outage, and an invented number;
+  - the Streamlit UI driven headlessly.
+- **Evals** (`evals/cases.yaml`): clear and ambiguous requests, a missing location, a niche role in a small
+  location, a very large market, an unsupported country, and vague answers. Each finished brief must pass
+  `evals/invariants.py`:
+  - a 2–3 sentence summary and exactly one outlook;
+  - every insight has n > 0 and a confidence tag;
+  - statement numbers trace to their facts, and the brief's numbers equal the recomputed statistics;
+  - the currency matches the country.
+
+## Design decisions
+
+### State (`talent_scout/state.py`)
+| Field | Written by | Read by | Why it exists |
+|---|---|---|---|
+| `raw_request`, `request` | caller, `intake` | most nodes | the request as typed and as structured fields |
+| `clarity`, `clarifications`, `clarify_rounds` | `assess_clarity`, `ask_user` | routing, `intake`, brief | the pause: questions, answers (appended), round cap |
+| `search_plan` | `plan_search` | fetch, relevance, brief | titles, location, date window, target count |
+| `messages`, `tool_rounds` | fetch nodes, `ToolNode` | `fetch_agent`, routing | the model ↔ tool conversation and its cost cap |
+| `postings`, `total_available`, `broaden_retries` | `collect_postings`, `broaden` | routing, analysis | unique postings, Adzuna's count, retry counter |
+| `batches_total`, `extractions`, `failed_batches` | `prepare_batches`, `analyse_batch` | `compute_stats` | parallel batch results, merged by `operator.add` |
+| `stats` | `compute_stats` | `write_brief` | **every number in the brief** |
+| `brief`, `brief_markdown` | `write_brief` | CLI / UI | the output |
+| `assumptions`, `notes`, `errors` | many | brief run notes | appended lists, never overwritten |
+
+### Human-in-the-loop
+- `ask_user` contains **only** `interrupt()`. On resume LangGraph re-runs the paused node from the top, so the
+  questions are generated in the previous node (`assess_clarity`) and stored in state. Otherwise a re-run could
+  ask different questions from the ones the user answered.
+- The `InMemorySaver` checkpointer stores state per `thread_id`. The CLI and UI resume with the same thread id.
+  Our Pydantic types are registered with the checkpoint serializer.
+- If answers are still vague after two rounds, the agent proceeds with stated defaults and records them as
+  assumptions, instead of asking forever.
+
+### Relevance and dedupe
+- **Dedupe:** by Adzuna id, then by normalised title + company + location, because the same job is posted on
+  several boards.
+- **Stage 1 relevance (code, drives the "enough?" decision):** the title must contain the plan title's head noun
+  (*analyst*, *engineer*) and more than half its words, so "Data Entry Clerk" and "Financial Analyst" don't count
+  as "Data Analyst".
+- **Stage 2 relevance (LLM):** a per-posting judgement during analysis. Statistics use only stage-2-relevant
+  postings.
+
+### Pay statistics (`analytics/salary.py`)
+- **Only employer-stated pay.** Adzuna *predicts* salaries for postings that don't state one (`salary_is_predicted`).
+  Those are excluded, and the brief reports how many were excluded.
+- **Point value:** the midpoint of the posted min and max.
+- **Period:** taken from the posting text if stated ("per hour"), otherwise from magnitude rules per currency.
+- **Annualised:** hourly × 2080, daily × 260, monthly × 12.
+- **Outliers:** Tukey 3×IQR, applied when n ≥ 10.
+- **Reported:** P25 / median / P75, in the search country's currency, annual.
+
+### Confidence thresholds (`analytics/confidence.py`)
+| Tag | Rule (n = postings behind the insight) |
+|---|---|
+| High | n ≥ 30 and consistent evidence |
+| Medium | 10 ≤ n < 30, or n ≥ 30 with a caveat |
+| Low | n < 10 |
+
+Caveats that drop a tag one level:
+- pay spread is wide (IQR/median > 0.6);
+- under 20% of postings disclose pay;
+- the location had to be widened;
+- an analysis batch failed.
+
+**Why 30 and 10:** the standard error of a share is at most √(0.25/n). At n = 30 that is about 9 percentage
+points. Below 10, a single posting moves a share by 10 points or more.
+
+### Hiring outlook (`analytics/outlook.py`)
+Scored from observable demand signals:
+
+| Signal | Points |
+|---|---|
+| Relevant postings: ≥200 / ≥50 | 2 / 1 |
+| Distinct employers: ≥30 / ≥10 | 2 / 1 |
+| ≥40% of postings are 7 days old or newer | 1 |
+| ≥50% of roles are senior or lead | 1 |
+
+A score of 0–2 is **Favourable**, 3–4 **Competitive**, 5–6 **Hard to fill**. Job postings measure demand only:
+there is no talent-supply data, so every brief states that the outlook is a demand-side proxy.
+
+### Number-traceability guard
+The LLM rewrites insight sentences for readability. Every number in a rewritten sentence must match a number in
+that insight's computed facts. If it doesn't, the plain computed sentence is kept and the run notes say so.
+
+### Error handling
+| Failure | Behaviour |
+|---|---|
+| Adzuna 429, 5xx or timeout | retried with backoff, then partial results are kept and the error is noted |
+| Adzuna 401 or 400 | fails fast and the error is reported |
+| Unsupported country | the agent asks the user for a supported location |
+| Malformed LLM output | retried, then the optional fallback model is used |
+| A failed analysis batch | skipped, with confidence lowered |
+| Zero postings | a valid "insufficient data" brief, never a crash |
+
+## Known limitations
+- Job postings show **demand only**, so the outlook is a proxy.
+- Adzuna returns **description snippets**, so skill counts are lower bounds.
+- **No currency conversion:** pay is reported in the search country's currency, and a different requested
+  currency is noted as an assumption.
+- **The period heuristic can misclassify** unusual pay (e.g. very low annual stipends). Conversions are counted
+  in the run notes.
+- **Dedupe can merge genuine openings:** several real openings with the same title at the same company and city
+  count once. This is the conservative choice for demand counts.
+- **Checkpoints are in memory:** a paused run is lost if the process restarts.
+- **Adzuna country coverage only:** about 19 countries are supported.
+
+## Project layout
+```
+app.py                   Streamlit UI
+talent_scout/
+  graph.py               the StateGraph: nodes, edges, routing, checkpointer
+  state.py               typed state + request/plan/posting models
+  nodes/                 clarify.py · search.py · analyse.py · brief.py
+  analytics/             pure functions: relevance, batching, salary, demand, skills, confidence, outlook
+  schemas/brief.py       analysis + MarketBrief Pydantic schemas
+  tools/adzuna.py        the @tool (retries, timeouts, content/artifact)
+  llm.py · prompts.py    provider-configurable model, structured output, all prompts
+  runner.py · render.py  start/resume shared by CLI and UI; Markdown rendering
+evals/                   live evaluation cases + invariants
+samples/                 two sample runs (clear and ambiguous)
+tests/                   unit/ · integration/ · live/
 ```

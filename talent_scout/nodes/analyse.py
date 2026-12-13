@@ -156,7 +156,7 @@ def compute_stats(state: AgentState) -> dict[str, Any]:
         salary=salary_stats(relevant, facts, currency),
         skills=aggregate_skills(list(facts.values()), len(relevant)),
         # The second broaden attempt widens the location (see prompts.BROADEN_INSTRUCTIONS).
-        location_widened=state.get("broaden_retries", 0) >= s.max_broaden_retries,
+        location_widened=bool(state.get("location_widened")),
         failed_batches=len(state.get("failed_batches") or []),
     )
     if stats.salary.n_converted_hourly or stats.salary.n_converted_monthly or stats.salary.n_converted_daily:

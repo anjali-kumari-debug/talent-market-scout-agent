@@ -24,6 +24,7 @@ class FakeLLM:
         self.always_vague = False           # clarity never satisfied
         self.narrative_summary = "The market for this role is active. Several employers are hiring now."
         self.narrative_invents_number = False
+        self.scripted_searches: list[list[dict]] = []  # per human turn: the search_jobs args to emit
         self.contradictory_answers: set[str] = set()  # answers the answer-check flags as contradictory
         self.calls: dict[str, int] = {}
 
@@ -90,6 +91,11 @@ class FakeLLM:
         class Bound:
             def invoke(self, messages):
                 if isinstance(messages[-1], HumanMessage):
+                    if fake.scripted_searches:  # tests choose exactly what the "model" searches
+                        turn = fake.scripted_searches.pop(0)
+                        return AIMessage("", tool_calls=[
+                            {"name": "search_jobs", "id": f"call_{uuid.uuid4().hex[:8]}", "args": args}
+                            for args in turn])
                     return AIMessage("", tool_calls=[{
                         "name": "search_jobs", "id": f"call_{uuid.uuid4().hex[:8]}",
                         "args": {"what": f"data analyst {k}", "where": "Bangalore", "country": "in", "pages": 1},

@@ -119,27 +119,69 @@ def dedupe_postings(postings: list[Posting]) -> list[Posting]:
     return unique
 
 
+def _is_wider(searched: str, planned: str) -> bool:
+    """Did a search cover a different/wider area than the plan?
+
+    "Bangalore, Karnataka" vs plan "Bangalore" is the same place (one contains
+    the other). An empty `where` means the whole country.
+    """
+    a, b = _norm(searched), _norm(planned)
+    if a == b:
+        return False
+    if not a:
+        return True  # whole country instead of a place
+    return not (a in b or b in a)
+
+
 def collect_postings(state: AgentState) -> dict[str, Any]:
     """Read every tool result so far, rebuild the unique posting list.
 
     Recomputing from all ToolMessages (instead of appending) makes this node
     idempotent: running it twice gives the same answer.
     """
+    plan = state["search_plan"]
     raw: list[Posting] = []
     tool_errors: list[str] = []
+    warnings: list[str] = []
     total_available = 0
+    searched_titles: list[str] = []
+    location_widened = False
+    call_args: dict[str, dict] = {}   # tool_call_id -> the args the MODEL chose
+    broadened = False                 # past the first broaden instruction?
+
     for m in state["messages"]:
-        if isinstance(m, ToolMessage):
+        if isinstance(m, AIMessage):
+            for call in m.tool_calls:
+                call_args[call["id"]] = call.get("args") or {}
+        elif isinstance(m, HumanMessage) and m is not state["messages"][0]:
+            broadened = True  # only plan_search's kickoff and broaden() add HumanMessages
+        elif isinstance(m, ToolMessage):
+            args = call_args.get(m.tool_call_id, {})
+            country = str(args.get("country", plan.country_code)).lower().strip()
+            if country != plan.country_code:
+                # The model searched the wrong country: never mix those postings in.
+                warnings.append(f"Ignored results of a search in country '{country}' "
+                                f"(the plan is for '{plan.country_code}').")
+                continue
             if isinstance(m.artifact, dict):
                 raw.extend(Posting(**d) for d in m.artifact.get("postings", []))
-                # Adzuna's own count for a query; the largest is our best demand signal.
-                total_available = max(total_available, int(m.artifact.get("total_available") or 0))
+                if not broadened:
+                    # Adzuna's own count, from the ORIGINAL searches only, so a
+                    # country-wide broaden can't inflate "listings for the main search".
+                    total_available = max(total_available, int(m.artifact.get("total_available") or 0))
+            if args.get("what"):
+                searched_titles.append(str(args["what"]))
+            if _is_wider(str(args.get("where", plan.where)), plan.where):
+                location_widened = True
             if str(m.content).startswith("ERROR"):
                 tool_errors.append(str(m.content))
 
     postings = dedupe_postings(raw)
-    # Stage-1 relevance: flag postings whose title fits the plan's titles.
-    variants = list(state["search_plan"].title_variants)
+    # Stage-1 relevance: flag postings whose title fits a title we planned OR
+    # actually searched (broaden attempt 1 adds synonyms; without them here the
+    # synonym results could never count toward "enough"). The LLM still judges
+    # real relevance during analysis (stage 2).
+    variants = list(plan.title_variants) + searched_titles
     if state["request"].role:
         variants.append(state["request"].role)
     postings = [p.model_copy(update={"title_match": title_matches(p.title, variants)}) for p in postings]
@@ -149,7 +191,6 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
     retries = state.get("broaden_retries", 0)
     notes = [f"Fetch attempt {retries + 1}: {len(raw)} postings fetched, {len(postings)} unique after dedupe, "
              f"{n_match} with a matching title."]
-    warnings = []
     if n_match < s.min_postings and retries >= s.max_broaden_retries:
         warnings.append(
             f"Only {n_match} relevant postings after {retries} broadened searches "
@@ -158,9 +199,10 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
     return {
         "postings": postings,
         "total_available": total_available,
+        "location_widened": location_widened,
         "errors": [e for e in dict.fromkeys(tool_errors) if e not in already],
         "notes": notes,
-        "warnings": warnings,
+        "warnings": list(dict.fromkeys(warnings)),
     }
 
 

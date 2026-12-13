@@ -132,7 +132,8 @@ class AgentState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]  # fetch agent's tool-calling conversation
     tool_rounds: int                      # model->tool cycles in the current fetch attempt
     postings: list[Posting]               # unique postings collected so far (title_match flag set)
-    total_available: int                  # Adzuna's own count for the biggest query (demand signal)
+    total_available: int                  # Adzuna's own count for the original (pre-broaden) searches
+    location_widened: bool                # a search used a different location than the plan (fact, from tool args)
     broaden_retries: int                  # times we broadened (spec: max 2)
 
     # Step 4: analysis (parallel batches via Send)

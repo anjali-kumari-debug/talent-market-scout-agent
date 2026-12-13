@@ -25,6 +25,11 @@ Last reviewed: 2026-12-13. No live API run has happened yet, so nothing is marke
 | R17 | One-page write-up, including failure modes | `docs/WRITEUP.md` | Failure-modes section is a placeholder | 🟡 |
 | R18 | 2–3 minute demo | `docs/DEMO_SCRIPT.md` | — | ⏳ |
 | R19 | Evaluation of agent behaviour | `evals/cases.yaml`, `evals/run_evals.py`, `evals/invariants.py` | `tests/integration/test_eval_invariants.py` (offline); live run pending | 🟡 |
+| S1 | Recommended: malformed-output recovery | `ask_structured` retry + fallback; per-node recovery in intake, assess_clarity, plan_search, fetch_agent | `tests/integration/test_recommended_features.py` (6 tests) | ✅ |
+| S2 | Recommended: parallel batches with `Send`, bounded | `fan_out_batches`; `max_concurrency` from `LLM_MAX_CONCURRENCY` | peak-concurrency test | ✅ |
+| S3 | Stretch: optional plan approval interrupt | `review_plan` + `route_after_plan`; UI form; `--approve-plan` | 7 runner tests + 1 UI test | ✅ |
+| S4 | Deployment readiness | `.streamlit/config.toml`, `secrets.toml.example`, `.python-version`, README steps | config test; real deploy not done | 🟡 |
+| S5 | Stretch: long-term preferences (Store) | Not implemented: no authenticated user identity to scope memory to | — | ⏸ deferred |
 
 ## Open gaps (next phase candidates, awaiting approval)
 1. **R13:** the code-side guards are done. Whether the real model resists injection can only be checked live (an optional eval case).

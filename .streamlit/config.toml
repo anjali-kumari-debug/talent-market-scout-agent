@@ -1,0 +1,11 @@
+# Deployment settings (Streamlit Community Cloud or any host). No secrets here.
+[server]
+headless = true
+maxUploadSize = 1          # the app takes no uploads
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = false   # never show tracebacks (they could contain request data) to end users

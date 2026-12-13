@@ -19,6 +19,8 @@ from talent_scout.nodes.search import (
     run_searches,
     fetch_agent,
     plan_search,
+    review_plan,
+    route_after_plan,
     route_after_fetch_agent,
     route_after_tools,
     route_enough_postings,
@@ -54,6 +56,7 @@ def build_graph(checkpointer=None):
 
     # Step 3: plan and gather
     g.add_node("plan_search", plan_search)
+    g.add_node("review_plan", review_plan)    # optional plan-approval pause
     g.add_node("fetch_agent", fetch_agent)    # LLM with the jobs tool bound
     g.add_node("tools", run_searches)         # explicit tool loop: runs the LLM's calls within budgets
     g.add_node("collect_postings", collect_postings)
@@ -73,7 +76,9 @@ def build_graph(checkpointer=None):
     g.add_edge("ask_user", "validate_answers")
     g.add_edge("validate_answers", "intake")  # re-parse the request with the checked answers
 
-    g.add_edge("plan_search", "fetch_agent")
+    # Optional pause #2 (off by default): approve or edit the plan before any search runs.
+    g.add_conditional_edges("plan_search", route_after_plan, ["review_plan", "fetch_agent"])
+    g.add_edge("review_plan", "fetch_agent")
     g.add_conditional_edges("fetch_agent", route_after_fetch_agent, ["tools", "collect_postings"])
     g.add_conditional_edges("tools", route_after_tools, ["fetch_agent", "collect_postings"])
 

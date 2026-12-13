@@ -23,7 +23,7 @@ from typing import Any, Literal
 
 from langgraph.types import interrupt
 
-from talent_scout.config import SUPPORTED_COUNTRIES, get_settings
+from talent_scout.config import SUPPORTED_COUNTRIES, get_settings, redact_secrets
 from talent_scout.llm import ask_structured
 from talent_scout.prompts import ANSWER_CHECK_SYSTEM, CLARITY_SYSTEM, INTAKE_SYSTEM
 from talent_scout.state import QA, AgentState, AnswerReview, ClarityAssessment, HiringRequest
@@ -46,17 +46,23 @@ def _qa_block(state: AgentState) -> str:
 
 def intake(state: AgentState) -> dict[str, Any]:
     """Step 1: turn free text (plus any answers) into a typed HiringRequest."""
-    req = ask_structured(
-        HiringRequest,
-        INTAKE_SYSTEM,
-        f"Hiring request: {state['raw_request']}{_qa_block(state)}",
-    )
+    errors: list[str] = []
+    try:
+        req = ask_structured(
+            HiringRequest,
+            INTAKE_SYSTEM,
+            f"Hiring request: {state['raw_request']}{_qa_block(state)}",
+        )
+    except Exception as exc:  # malformed output after retries; no interrupt() in this node
+        # Recovery: an empty request. The hard rules then ask the user for role and location.
+        req = HiringRequest()
+        errors.append(redact_secrets(f"intake: request parsing failed ({type(exc).__name__}); asking the user instead."))
     if req.country_code:
         req = req.model_copy(update={"country_code": req.country_code.lower().strip()})
     prefs = state.get("preferences")
     if prefs:  # explicit form choices win over what the LLM read from the text
         req = req.model_copy(update=prefs.model_dump(exclude_none=True))
-    return {"request": req}
+    return {"request": req, **({"errors": errors} if errors else {})}
 
 
 def _hard_rule_problems(req: HiringRequest) -> list[tuple[str, str]]:
@@ -83,12 +89,19 @@ def assess_clarity(state: AgentState) -> dict[str, Any]:
     """
     req = state["request"]
     rounds = state.get("clarify_rounds", 0)
-    verdict = ask_structured(
-        ClarityAssessment,
-        CLARITY_SYSTEM,
-        f"Original request: {state['raw_request']}\n"
-        f"Parsed fields: {req.model_dump_json()}{_qa_block(state)}",
-    )
+    llm_error = None
+    try:
+        verdict = ask_structured(
+            ClarityAssessment,
+            CLARITY_SYSTEM,
+            f"Original request: {state['raw_request']}\n"
+            f"Parsed fields: {req.model_dump_json()}{_qa_block(state)}",
+        )
+    except Exception as exc:  # malformed output after retries
+        # Recovery: judge by the hard rules alone (missing role/location, unsupported country).
+        verdict = ClarityAssessment(is_clear=True, reasons=["LLM clarity check unavailable; hard rules only."],
+                                    questions=[], assumptions_if_proceeding=[])
+        llm_error = redact_secrets(f"assess_clarity: LLM check failed ({type(exc).__name__}); used hard rules only.")
 
     problems = _hard_rule_problems(req)
     if problems:
@@ -117,6 +130,8 @@ def assess_clarity(state: AgentState) -> dict[str, Any]:
     verdict = verdict.model_copy(update={"questions": questions if not verdict.is_clear else []})
 
     update: dict[str, Any] = {"clarity": verdict}
+    if llm_error:
+        update["errors"] = [llm_error]
     if not verdict.is_clear and rounds >= get_settings().max_clarify_rounds:
         # Vague answers twice in a row: stop asking, proceed, and say so in the brief.
         update["assumptions"] = [

@@ -141,6 +141,8 @@ def request_form(runner: Runner) -> None:
         currency = c1.selectbox("Currency (optional)", [ANY, "INR", "USD", "GBP", "EUR", "AUD", "CAD", "SGD"])
         seniority = c2.selectbox("Seniority (optional)", [ANY, "intern", "junior", "mid", "senior", "lead"])
         mode = c3.selectbox("Work mode (optional)", [ANY, "remote", "hybrid", "onsite"])
+        approve = st.checkbox("Let me review the search plan before searching",
+                              help="Optional. Off: a clear request runs straight through.")
         submitted = st.form_submit_button("Analyse market", type="primary")
     if submitted:
         if not text.strip():
@@ -151,7 +153,8 @@ def request_form(runner: Runner) -> None:
                             work_mode=None if mode == ANY else mode)
         st.session_state.request_text = text.strip()
         execute(runner, lambda cb: runner.start(text.strip(), on_progress=cb,
-                                                thread_id=st.session_state.thread_id, preferences=prefs))
+                                                thread_id=st.session_state.thread_id, preferences=prefs,
+                                                approve_plan=approve))
         st.rerun()
 
 
@@ -166,6 +169,29 @@ def clarification_form(runner: Runner, result: RunResult) -> None:
         submitted = st.form_submit_button("Continue", type="primary")
     if submitted:
         execute(runner, lambda cb: runner.resume(result.thread_id, answers, on_progress=cb))
+        st.rerun()
+
+
+def plan_form(runner: Runner, result: RunResult) -> None:
+    p = result.plan
+    st.info("Review the search plan. Nothing has been searched yet.")
+    st.caption(f"Country: {p['country_code']} · Why: {p.get('rationale', '')}")
+    with st.form("plan"):
+        titles = st.text_input("Job titles (comma-separated, up to 4)", ", ".join(p["title_variants"]))
+        where = st.text_input("Location (empty = whole country)", p["where"])
+        c1, c2 = st.columns(2)
+        days = c1.number_input("Posted within (days)", 7, 90, int(p["max_days_old"]))
+        target = c2.number_input("Target postings", 30, 300, int(p["target_postings"]))
+        excludes = st.text_input("Exclude words (comma-separated, up to 3)", ", ".join(p["exclude_terms"]))
+        b1, b2 = st.columns(2)
+        approve = b1.form_submit_button("Approve plan", type="primary")
+        edit = b2.form_submit_button("Approve with my edits")
+    if approve or edit:
+        split = lambda s: [x.strip() for x in s.split(",") if x.strip()]  # noqa: E731
+        decision = {"action": "approve"} if approve else {"action": "edit", "plan": {
+            "title_variants": split(titles), "where": where.strip(), "max_days_old": int(days),
+            "target_postings": int(target), "exclude_terms": split(excludes)}}
+        execute(runner, lambda cb: runner.resume(result.thread_id, decision, on_progress=cb))
         st.rerun()
 
 
@@ -318,6 +344,8 @@ if st.session_state.phase not in ("idle", "error"):
 phase = st.session_state.phase
 if phase == "idle":
     request_form(runner)
+elif phase == "needs_input" and st.session_state.result.kind == "plan_approval":
+    plan_form(runner, st.session_state.result)
 elif phase == "needs_input":
     clarification_form(runner, st.session_state.result)
 elif phase == "interrupted":

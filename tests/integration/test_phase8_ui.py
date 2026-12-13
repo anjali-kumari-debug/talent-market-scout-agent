@@ -135,9 +135,24 @@ def test_error_state_is_shown_and_redacted(fake_llm, monkeypatch):
 
     def boom(*a, **k):
         raise RuntimeError("upstream failed key=sk-ant-SECRET123")
-    monkeypatch.setattr(clarify, "ask_structured", boom)
+    # intake now RECOVERS from LLM failures (tested in test_recommended_features.py), so the
+    # unrecoverable failure is injected one level down, in the runner the UI calls.
+    monkeypatch.setattr(Runner, "_drive", boom)
     at = app()
     submit(at, "Data Analyst, Bangalore")
     assert at.session_state.phase == "error"
     msg = at.error[0].value
     assert "upstream failed" in msg and "SECRET123" not in msg
+
+
+def test_ui_plan_approval_with_edit(fake_llm, fake_adzuna):
+    at = app()
+    at.text_input[0].input("Data Analyst, Bangalore")
+    at.checkbox[0].check()
+    next(b for b in at.button if b.label == "Analyse market").click().run()
+    assert at.session_state.result.kind == "plan_approval" and fake_adzuna.calls == []
+    titles = next(t for t in at.text_input if t.label.startswith("Job titles"))
+    titles.input("BI Analyst, Data Analyst")
+    next(b for b in at.button if b.label == "Approve with my edits").click().run()
+    assert not at.exception and at.session_state.phase == "done"
+    assert at.session_state.result.state["search_plan"].title_variants == ["BI Analyst", "Data Analyst"]

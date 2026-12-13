@@ -28,7 +28,10 @@ graph TD
   assess_clarity -. "unclear & rounds left" .-> ask_user
   ask_user -- "Command(resume=answers)" --> validate_answers
   validate_answers --> intake
-  assess_clarity -. "clear, or rounds used up" .-> plan_search --> fetch_agent
+  assess_clarity -. "clear, or rounds used up" .-> plan_search
+  plan_search -. "approval off (default)" .-> fetch_agent
+  plan_search -. "approval on" .-> review_plan
+  review_plan -- "Command(resume=approve or edit)" --> fetch_agent
   fetch_agent -. "tool calls" .-> tools
   tools -. "round cap not hit" .-> fetch_agent
   tools -. "round cap hit" .-> collect_postings
@@ -237,6 +240,37 @@ The Streamlit app (`app.py`) holds no agent logic: it calls `talent_scout/runner
   nodes can be continued from its last checkpoint (`graph.stream(None, ...)`), without re-running finished nodes.
 - Clarification answers are sent with `Command(resume=answers)` on the same thread.
 - Optional currency, seniority and work-mode choices are typed `Preferences` in graph state; `intake` applies them.
+
+### Recommended and stretch features
+- **Malformed-output recovery.** `ask_structured` retries once (`.with_retry`), then uses `LLM_FALLBACK_MODEL`
+  if set. If a node still fails, it recovers in a documented way and records the error in the brief:
+  - `intake` asks the user for role and location;
+  - `assess_clarity` uses the hard rules only;
+  - `plan_search` builds a labelled plan from the parsed request;
+  - `fetch_agent` stops searching (it never invents tool calls);
+  - an analysis batch is marked failed;
+  - the brief wording falls back to templates.
+- **Parallel batches.** `Send` fans out one `analyse_batch` per batch. `LLM_MAX_CONCURRENCY` (LangGraph
+  `max_concurrency`) bounds how many run at once. A test checks that the peak is exactly the limit.
+- **Optional plan approval.** Off by default, so a clear request runs without a pause. Turn it on per run
+  (UI checkbox, `--approve-plan`) or globally (`PLAN_APPROVAL=true`). `review_plan` holds only `interrupt()`.
+  Resume with `{"action": "approve"}` or `{"action": "edit", "plan": {...}}`. Only titles, location, date window,
+  target and exclude words can be edited. Edits are validated by `SearchPlan` and clamped like an LLM plan. An
+  invalid edit keeps the original plan and adds a warning.
+- **Long-term preferences (LangGraph Store): not implemented, on purpose.** Memory must be scoped to the right
+  user, but the app has no authenticated user identity. Keying memory by browser session would forget it on
+  reload; keying it by a typed name would let anyone read or overwrite another person's saved values. It needs
+  real sign-in first (e.g. Streamlit's OIDC `st.login`), then an `InMemoryStore`/Postgres store keyed by
+  `("preferences", user_id)`, written only after the user approves.
+
+### Deployment (Streamlit Community Cloud)
+1. Push the repo (keys are never committed: `.env` and `.streamlit/secrets.toml` are gitignored).
+2. Create the app with `app.py` as the entry point and Python 3.13 (`.python-version`).
+3. Paste the keys from `.streamlit/secrets.toml.example` into **App settings → Secrets**.
+4. `.streamlit/config.toml` runs the app headless, turns off usage stats and hides tracebacks from users.
+
+Limitation: checkpoints are in memory, so paused runs are lost when the app restarts or sleeps. The UI then
+shows a message, and the user starts again.
 
 ## Known limitations
 - **Data licence and attribution.** Adzuna's terms allow personal and academic research free of charge and

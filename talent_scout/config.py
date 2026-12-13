@@ -53,6 +53,7 @@ class Settings:
     # "vague answer to a clarifying question" edge case; after that we proceed
     # with stated assumptions instead of looping forever.
     max_clarify_rounds: int
+    plan_approval: bool          # pause for plan approval before fetching (default off)
     # Cap on model -> tool -> model cycles per fetch attempt (cost guard).
     max_tool_rounds: int
     # Hard per-run search budgets, enforced by the tool loop whatever the model asks for.
@@ -84,6 +85,7 @@ def get_settings() -> Settings:
         target_postings=int(os.getenv("TARGET_POSTINGS", "100")),
         max_broaden_retries=int(os.getenv("MAX_BROADEN_RETRIES", "2")),
         max_clarify_rounds=int(os.getenv("MAX_CLARIFY_ROUNDS", "2")),
+        plan_approval=os.getenv("PLAN_APPROVAL", "false").strip().lower() in {"1", "true", "yes"},
         max_tool_rounds=int(os.getenv("MAX_TOOL_ROUNDS", "2")),
         max_search_calls=int(os.getenv("MAX_SEARCH_CALLS", "12")),
         max_records=int(os.getenv("MAX_RECORDS", "1500")),

@@ -29,6 +29,8 @@ ProgressFn = Callable[[str, list[str]], None]  # (node name, notes from that nod
 class RunResult:
     thread_id: str
     status: Literal["needs_input", "done", "interrupted", "lost"]
+    kind: Literal["clarification", "plan_approval", ""] = ""   # which pause, when status == needs_input
+    plan: dict[str, Any] = field(default_factory=dict)          # the plan to approve (plan_approval only)
     questions: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     round: int = 0          # which clarification round this pause is (1-based)
@@ -53,7 +55,8 @@ class Runner:
         self._busy: set[str] = set()   # thread ids executing right now
 
     def start(self, request: str, on_progress: Optional[ProgressFn] = None, *,
-              thread_id: Optional[str] = None, preferences: Optional[Preferences] = None) -> RunResult:
+              thread_id: Optional[str] = None, preferences: Optional[Preferences] = None,
+              approve_plan: Optional[bool] = None) -> RunResult:
         """Start a run. With a caller-chosen thread_id this is idempotent: a thread
         that already has checkpoints is never started a second time (no duplicate
         searches if the UI submits twice); its current status is returned instead."""
@@ -63,6 +66,8 @@ class Runner:
         payload: dict[str, Any] = {"raw_request": request}
         if preferences and preferences.model_dump(exclude_none=True):
             payload["preferences"] = preferences
+        if approve_plan is not None:
+            payload["approve_plan"] = approve_plan
         return self._drive(payload, thread_id, on_progress)
 
     def status(self, thread_id: str) -> RunResult:
@@ -90,7 +95,10 @@ class Runner:
                 "max_concurrency": get_settings().llm_max_concurrency}
 
     def _paused(self, thread_id: str, value: dict[str, Any]) -> RunResult:
-        return RunResult(thread_id, "needs_input", questions=value["questions"],
+        if value.get("type") == "plan_approval":
+            return RunResult(thread_id, "needs_input", kind="plan_approval", plan=value["plan"],
+                             state=self.graph.get_state(self._config(thread_id)).values)
+        return RunResult(thread_id, "needs_input", kind="clarification", questions=value["questions"],
                          reasons=value.get("reasons", []),
                          round=value.get("round", 0), max_rounds=value.get("max_rounds", 0),
                          state=self.graph.get_state(self._config(thread_id)).values)
@@ -104,7 +112,7 @@ class Runner:
         snapshot = self.graph.get_state({"configurable": {"thread_id": thread_id}})
         return snapshot.interrupts[0].value if snapshot.interrupts else None
 
-    def resume(self, thread_id: str, answers: list[str] | str, on_progress: Optional[ProgressFn] = None) -> RunResult:
+    def resume(self, thread_id: str, answers: list[str] | str | dict[str, Any], on_progress: Optional[ProgressFn] = None) -> RunResult:
         # Without this check, resuming an unknown or finished thread would
         # silently start a NEW run with no request (LangGraph runs from START).
         if self.pending(thread_id) is None:

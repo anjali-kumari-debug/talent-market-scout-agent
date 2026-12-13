@@ -180,6 +180,7 @@ class AgentState(TypedDict, total=False):
     clarity: ClarityAssessment            # latest verdict from assess_clarity
     clarifications: Annotated[list[QA], operator.add]  # every CHECKED Q&A, for run notes
     clarify_rounds: int                   # how many times we paused to ask
+    approve_plan: bool                    # per-run override of PLAN_APPROVAL (UI checkbox / CLI flag)
     pending_answers: list[QA]             # this round's raw answers, waiting for validate_answers
     follow_up_questions: list[str]        # re-asks for vague/contradictory answers (latest round only)
 

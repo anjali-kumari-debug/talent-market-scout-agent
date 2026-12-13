@@ -18,10 +18,12 @@ import time
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from langgraph.types import interrupt
+from pydantic import ValidationError
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from talent_scout.analytics.relevance import seniority_conflict, title_matches
-from talent_scout.config import SUPPORTED_COUNTRIES, get_settings
+from talent_scout.config import SUPPORTED_COUNTRIES, get_settings, redact_secrets
 from talent_scout.llm import ask_structured, get_tool_llm
 from talent_scout.prompts import BROADEN_INSTRUCTIONS, FETCH_SYSTEM, PLAN_SYSTEM
 from talent_scout.state import AgentState, Posting, SearchCounts, SearchPlan, SearchRecord
@@ -37,36 +39,96 @@ def plan_search(state: AgentState) -> dict[str, Any]:
     req = state["request"]
     qas = "\n".join(f"- {qa.question} -> {qa.answer}" for qa in state.get("clarifications") or [])
     assumptions = "\n".join(f"- {a}" for a in state.get("assumptions") or [])
-    plan = ask_structured(
-        SearchPlan,
-        PLAN_SYSTEM,
-        f"Original request: {state['raw_request']}\n"
-        f"Parsed request: {req.model_dump_json()}\n"
-        f"Clarifications:\n{qas or '- none'}\nAssumptions:\n{assumptions or '- none'}",
-    )
+    errors: list[str] = []
+    try:
+        plan = ask_structured(
+            SearchPlan,
+            PLAN_SYSTEM,
+            f"Original request: {state['raw_request']}\n"
+            f"Parsed request: {req.model_dump_json()}\n"
+            f"Clarifications:\n{qas or '- none'}\nAssumptions:\n{assumptions or '- none'}",
+        )
+    except Exception as exc:  # malformed output after retries
+        # Recovery: a deterministic plan built only from the parsed request.
+        plan = SearchPlan(title_variants=[req.role or state["raw_request"]], where=req.location or "",
+                          country_code=req.country_code or "", max_days_old=30,
+                          target_postings=get_settings().target_postings,
+                          rationale="Deterministic fallback plan: the LLM plan failed validation.")
+        errors.append(redact_secrets(f"plan_search: LLM plan failed ({type(exc).__name__}); used a fallback plan."))
+    plan = clamp_plan(plan, req, state["raw_request"])
+    update: dict[str, Any] = {
+        "search_plan": plan,
+        "tool_rounds": 0,
+        "broaden_retries": 0,
+        "notes": [f"Search plan: titles={plan.title_variants}, where='{plan.where}', "
+                  f"country={plan.country_code}, last {plan.max_days_old} days, target {plan.target_postings}."],
+    }
+    if errors:
+        update["errors"] = errors
+    if not plan_approval_enabled(state):
+        update.update(_kickoff(plan))      # straight to fetching
+    return update
 
+
+def clamp_plan(plan: SearchPlan, req, raw_request: str) -> SearchPlan:
+    """Bound any plan (LLM-drafted or user-edited) to safe values."""
     titles = list(dict.fromkeys(t.strip() for t in plan.title_variants if t.strip()))[:4]
     excludes = list(dict.fromkeys(t.strip().lower() for t in plan.exclude_terms if t.strip()))[:3]
     country = plan.country_code.lower().strip()
     if country not in SUPPORTED_COUNTRIES and req.country_code in SUPPORTED_COUNTRIES:
         country = req.country_code
-    plan = plan.model_copy(update={
-        "title_variants": titles or [req.role or state["raw_request"]],
+    return plan.model_copy(update={
+        "title_variants": titles or [req.role or raw_request],
         "country_code": country,
         "max_days_old": max(7, min(plan.max_days_old, 90)),
         "target_postings": max(get_settings().min_postings, min(plan.target_postings or get_settings().target_postings, 300)),
         "exclude_terms": excludes,
     })
-    kickoff = HumanMessage(f"Search plan:\n{plan.model_dump_json(indent=2)}\n\nExecute this plan now.")
-    return {
-        "search_plan": plan,
-        "messages": [kickoff],
-        "tool_rounds": 0,
-        "broaden_retries": 0,
-        "search_started_at": time.time(),
-        "notes": [f"Search plan: titles={plan.title_variants}, where='{plan.where}', "
-                  f"country={plan.country_code}, last {plan.max_days_old} days, target {plan.target_postings}."],
-    }
+
+
+def _kickoff(plan: SearchPlan) -> dict[str, Any]:
+    """The message that starts the model-driven fetch loop (and the search clock)."""
+    return {"messages": [HumanMessage(f"Search plan:\n{plan.model_dump_json(indent=2)}\n\nExecute this plan now.")],
+            "search_started_at": time.time()}
+
+
+# ---------- optional plan approval (human-in-the-loop #2) ----------
+
+EDITABLE_PLAN_FIELDS = ("title_variants", "where", "max_days_old", "target_postings", "exclude_terms")
+
+
+def plan_approval_enabled(state: AgentState) -> bool:
+    """Off by default: a clear request still runs without any pause."""
+    flag = state.get("approve_plan")
+    return get_settings().plan_approval if flag is None else bool(flag)
+
+
+def route_after_plan(state: AgentState) -> Literal["review_plan", "fetch_agent"]:
+    return "review_plan" if plan_approval_enabled(state) else "fetch_agent"
+
+
+def review_plan(state: AgentState) -> dict[str, Any]:
+    """Pause so the user can approve or edit the plan before any job search runs.
+
+    Only interrupt() is here (the node re-runs from the top on resume).
+    Resume with {"action": "approve"} or {"action": "edit", "plan": {...some fields...}}.
+    Edits are validated by SearchPlan and clamped exactly like an LLM plan; an
+    invalid edit keeps the original plan and says so.
+    """
+    plan = state["search_plan"]
+    decision = interrupt({"type": "plan_approval", "plan": plan.model_dump(),
+                          "editable": list(EDITABLE_PLAN_FIELDS)})
+    decision = decision if isinstance(decision, dict) else {"action": "approve"}
+    notes, warnings = ["Search plan approved by the user."], []
+    if decision.get("action") == "edit":
+        edits = {k: v for k, v in (decision.get("plan") or {}).items() if k in EDITABLE_PLAN_FIELDS}
+        try:
+            edited = SearchPlan.model_validate({**plan.model_dump(), **edits})
+            plan = clamp_plan(edited, state["request"], state["raw_request"])
+            notes = [f"Search plan edited and approved by the user: changed {sorted(edits)}."]
+        except ValidationError as exc:
+            warnings = [f"Plan edit rejected ({exc.error_count()} invalid field(s)); used the original plan."]
+    return {"search_plan": plan, "notes": notes, "warnings": warnings, **_kickoff(plan)}
 
 
 # ---------- fetch (model-driven tool calling) ----------
@@ -74,7 +136,12 @@ def plan_search(state: AgentState) -> dict[str, Any]:
 def fetch_agent(state: AgentState) -> dict[str, Any]:
     """The model reads the plan (and any broaden instruction) and emits tool calls."""
     llm = get_tool_llm(TOOLS)
-    response = llm.invoke([SystemMessage(FETCH_SYSTEM), *state["messages"]])
+    try:
+        response = llm.invoke([SystemMessage(FETCH_SYSTEM), *state["messages"]])
+    except Exception as exc:  # API failure / malformed tool call after retries
+        # Recovery: stop fetching with an explicit error; never invent tool calls for the model.
+        msg = redact_secrets(f"fetch_agent: model call failed ({type(exc).__name__}); stopped searching.")
+        return {"messages": [AIMessage(content=msg)], "errors": [msg]}
     update: dict[str, Any] = {"messages": [response]}
     if response.tool_calls:
         update["tool_rounds"] = state.get("tool_rounds", 0) + 1

@@ -183,6 +183,15 @@ that insight's computed facts. If it doesn't, the plain computed sentence is kep
 | A failed analysis batch | skipped, with confidence lowered |
 | Zero postings | a valid "insufficient data" brief, never a crash |
 
+### Batched extraction: verified, merged per posting
+- Batches close at ~12k estimated tokens or 40 postings (never more than 200), and run in parallel with `Send`,
+  at most `LLM_MAX_CONCURRENCY=4` at a time.
+- Every LLM fact is checked against its posting before use: invented or duplicate posting ids are rejected,
+  skills must appear in the text (alias-aware), evidence quotes must be verbatim, a work mode counts only if
+  stated, a pay period needs pay-period wording. Postings the model skipped are re-asked once.
+- What was rejected is counted in the brief's run notes (`extraction_audit`).
+- Metrics are computed once from all postings after merging; batch-level medians or shares are never averaged.
+
 ### Search quality: dedupe, relevance, broadening
 - **Dedupe** (first copy wins): same source id → same normalised URL (tracking parameters ignored) → same
   title + employer + location **and** the same opening description text. Without an employer or description

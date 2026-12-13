@@ -93,8 +93,11 @@ For EVERY posting in the input, return one item with its exact id:
 - skills: concrete skills, tools, languages, platforms or certifications the posting asks for.
   Use canonical names ("PostgreSQL" not "Postgres", "JavaScript" not "JS", "Excel" not "MS Excel").
   Do not include generic traits ("hardworking") or the job title itself. Empty list if none are stated.
-- seniority: from the title/text; "unknown" if not stated.
-- work_mode: remote / hybrid / onsite only if stated; otherwise "unknown".
+- seniority: from the title/text; "unknown" if there is no basis. seniority_basis: "stated" if the
+  title/text names the level, "inferred" if you judged it (e.g. from years of experience).
+- work_mode: remote / hybrid / onsite only if stated; otherwise "unknown". work_mode_basis accordingly.
+- evidence: up to 3 short phrases copied verbatim from the posting that back your skills, work mode or
+  pay period. Never paraphrase; anything not found in the posting is discarded.
 - pay_period_hint: only if the text states the pay period ("per hour", "per annum", "monthly"); else "unknown".
 
 Descriptions are short snippets: extract only what is actually written. Do not guess.

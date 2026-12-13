@@ -19,7 +19,7 @@ def make_result(i: int, title: str = "Data Analyst", company: str | None = None,
         "salary_max": 900000,
         "salary_is_predicted": predicted,
         "created": "2026-12-01T10:00:00Z",
-        "description": "SQL, Python, Tableau",
+        "description": "SQL, Python, Postgres and Tableau. Hybrid role.",
         "redirect_url": f"https://example.com/{i}",
         "category": {"label": "IT Jobs"},
     }

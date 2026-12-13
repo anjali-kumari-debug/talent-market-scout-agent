@@ -67,6 +67,8 @@ class Settings:
     max_analysed: int
     batch_max_postings: int
     batch_token_budget: int
+    # Max nodes LangGraph runs at once (parallel analysis batches): respects provider rate limits.
+    llm_max_concurrency: int
 
 
 @lru_cache
@@ -92,6 +94,7 @@ def get_settings() -> Settings:
         max_analysed=int(os.getenv("MAX_ANALYSED", "400")),
         batch_max_postings=int(os.getenv("BATCH_MAX_POSTINGS", "40")),
         batch_token_budget=int(os.getenv("BATCH_TOKEN_BUDGET", "12000")),
+        llm_max_concurrency=int(os.getenv("LLM_MAX_CONCURRENCY", "4")),
     )
 
 

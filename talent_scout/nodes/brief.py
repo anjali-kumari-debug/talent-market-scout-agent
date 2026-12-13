@@ -295,6 +295,7 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             broaden_retries=state.get("broaden_retries", 0),
             search_funnel=state["search_counts"].model_dump() if state.get("search_counts") else {},
             llm_irrelevant=sum(not f.is_relevant for f in state.get("extractions") or []),
+            extraction_audit=_sum_audits(state.get("extraction_audit") or []),
             assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
             limitations=limitations,
             warnings=list(dict.fromkeys(state.get("warnings") or [])),
@@ -304,6 +305,14 @@ def write_brief(state: AgentState) -> dict[str, Any]:
         ),
     )
     return {"brief": brief, "brief_markdown": render_markdown(brief), "notes": notes}
+
+
+def _sum_audits(audits: list) -> dict[str, int]:
+    total: dict[str, int] = {}
+    for a in audits:
+        for k, v in a.model_dump().items():
+            total[k] = total.get(k, 0) + v
+    return {k: v for k, v in total.items() if v}
 
 
 def _narrative_input(role: str, location: str, insights: list[Insight], titles: list[str]) -> str:

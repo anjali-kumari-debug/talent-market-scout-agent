@@ -17,7 +17,7 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
-from talent_scout.schemas.brief import MarketBrief, MarketStats, PostingFacts
+from talent_scout.schemas.brief import ExtractionAudit, MarketBrief, MarketStats, PostingFacts
 
 
 # ---------- Filled in by the LLM ----------
@@ -190,6 +190,7 @@ class AgentState(TypedDict, total=False):
     batches_total: int                    # how many batches were sent to the LLM
     extractions: Annotated[list[PostingFacts], operator.add]  # merged from all parallel batches
     failed_batches: Annotated[list[int], operator.add]        # batch ids that failed after retries
+    extraction_audit: Annotated[list[ExtractionAudit], operator.add]  # what code rejected, one per batch
     stats: MarketStats                    # every number in the brief, computed by code
 
     # Step 5: output

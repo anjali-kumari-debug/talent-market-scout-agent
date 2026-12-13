@@ -71,7 +71,8 @@ class FakeLLM:
             return BatchExtraction(items=[
                 PostingFacts(posting_id=i, is_relevant=True, relevance_reason="match",
                              skills=["SQL", "Postgres", "PostgreSQL", "python"],
-                             seniority="mid", work_mode="hybrid", pay_period_hint="unknown")
+                             seniority="mid", work_mode="hybrid", work_mode_basis="stated",
+                             pay_period_hint="unknown", evidence=["Hybrid role"])
                 for i in ids
             ])
 

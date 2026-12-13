@@ -16,6 +16,7 @@ from typing import Any, Callable, Literal, Optional
 
 from langgraph.types import Command
 
+from talent_scout.config import get_settings
 from talent_scout.graph import build_graph
 from talent_scout.schemas.brief import MarketBrief
 
@@ -64,7 +65,9 @@ class Runner:
         return self._drive(Command(resume=answers), thread_id, on_progress)
 
     def _drive(self, payload: Any, thread_id: str, on_progress: Optional[ProgressFn]) -> RunResult:
-        config = {"configurable": {"thread_id": thread_id}}
+        config = {"configurable": {"thread_id": thread_id},
+                  # Bounded parallelism: at most N analysis batches call the LLM at the same time.
+                  "max_concurrency": get_settings().llm_max_concurrency}
         for chunk in self.graph.stream(payload, config, stream_mode="updates"):
             for node, update in chunk.items():
                 if node == "__interrupt__":

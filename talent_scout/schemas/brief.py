@@ -30,14 +30,37 @@ class PostingFacts(BaseModel):
                     "(e.g. 'PostgreSQL' not 'Postgres', 'JavaScript' not 'JS'). Empty if none stated."
     )
     seniority: Literal["intern", "junior", "mid", "senior", "lead", "unknown"]
+    seniority_basis: Literal["stated", "inferred", "unknown"] = Field(
+        "unknown", description="stated: the title/text names the level. inferred: you judged it from duties or "
+                               "years of experience. unknown: no basis.")
     work_mode: Literal["remote", "hybrid", "onsite", "unknown"]
+    work_mode_basis: Literal["stated", "inferred", "unknown"] = Field(
+        "unknown", description="stated only if the text says remote/hybrid/on-site; otherwise inferred or unknown.")
     pay_period_hint: Literal["hour", "day", "month", "year", "unknown"] = Field(
         description="Pay period if the text states one (e.g. 'per hour', 'p.a.'), else unknown."
+    )
+    evidence: list[str] = Field(
+        default_factory=list,
+        description="Up to 3 short phrases copied VERBATIM from this posting that support the skills, "
+                    "work mode or pay period. Never paraphrase.",
     )
 
 
 class BatchExtraction(BaseModel):
     items: list[PostingFacts]
+
+
+class ExtractionAudit(BaseModel):
+    """What code rejected from the LLM's extraction (all batches; merged with operator.add counts)."""
+
+    invented_ids: int = 0          # items for posting ids not in the batch
+    duplicate_items: int = 0       # second item for the same posting
+    unsupported_skills: int = 0    # skills not found in the posting text
+    unsupported_evidence: int = 0  # "quotes" that are not in the posting text
+    inferred_work_mode_cleared: int = 0
+    unsupported_pay_period_cleared: int = 0
+    re_asked: int = 0              # postings sent again because the first answer skipped them
+    still_missing: int = 0         # postings with no facts after the re-ask
 
 
 # ---------- Deterministic statistics ----------
@@ -155,6 +178,7 @@ class RunNotes(BaseModel):
     broaden_retries: int
     search_funnel: dict[str, int] = {}       # raw -> duplicates -> unique -> relevant counts (SearchCounts)
     llm_irrelevant: int = 0                  # analysed postings the LLM judged off-target (stage 2)
+    extraction_audit: dict[str, int] = {}    # LLM output rejected by code (invented ids, unsupported skills...)
     assumptions: list[str]
     limitations: list[str]
     warnings: list[str] = []  # run-specific issues that weaken findings (limited data, partial batches)

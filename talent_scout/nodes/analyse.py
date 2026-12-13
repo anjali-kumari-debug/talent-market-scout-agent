@@ -25,9 +25,12 @@ from talent_scout.analytics.skills import aggregate_skills
 from talent_scout.config import COUNTRY_CURRENCY, get_settings, redact_secrets
 from talent_scout.llm import ask_structured
 from talent_scout.prompts import EXTRACT_SYSTEM
-from talent_scout.schemas.brief import BatchExtraction, MarketStats, PostingFacts
+from talent_scout.analytics.verify import verify_facts
+from talent_scout.schemas.brief import BatchExtraction, ExtractionAudit, MarketStats, PostingFacts
 from talent_scout.state import AgentState, BatchInput, Posting
 
+
+MAX_BATCH_POSTINGS = 200  # hard ceiling, whatever BATCH_MAX_POSTINGS says
 
 # ---------- choosing what to analyse ----------
 
@@ -54,7 +57,8 @@ def select_for_analysis(state: AgentState) -> tuple[list[Posting], list[str]]:
 def _batches(state: AgentState) -> list[list[Posting]]:
     s = get_settings()
     chosen, _ = select_for_analysis(state)
-    return make_batches(chosen, s.batch_max_postings, s.batch_token_budget)
+    # Never more than 200 per batch, so any dataset above 200 is always split.
+    return make_batches(chosen, min(s.batch_max_postings, MAX_BATCH_POSTINGS), s.batch_token_budget)
 
 
 def _role_context(state: AgentState) -> str:
@@ -87,34 +91,63 @@ def fan_out_batches(state: AgentState) -> list[Send] | str:
 
 # ---------- one batch (runs in parallel) ----------
 
-def analyse_batch(inp: BatchInput) -> dict[str, Any]:
-    """Extract per-posting facts for one batch. Never raises: a failed batch is recorded and skipped."""
-    batch = inp["postings"]
-    ids = {p.id for p in batch}
+def _extract(batch: list[Posting], role_context: str) -> BatchExtraction:
     text = "\n\n".join(posting_line(p) for p in batch)
+    return ask_structured(
+        BatchExtraction,
+        EXTRACT_SYSTEM,
+        f"Target role: {role_context}\n\nPostings ({len(batch)}):\n<postings>\n{text}\n</postings>",
+    )
+
+
+def _accept(result: BatchExtraction, by_id: dict[str, Posting], seen: set[str], audit: ExtractionAudit) -> list[PostingFacts]:
+    """Keep only verified items for postings in this batch, one per posting."""
+    kept = []
+    for item in result.items:
+        if item.posting_id not in by_id:
+            audit.invented_ids += 1
+            continue
+        if item.posting_id in seen:
+            audit.duplicate_items += 1
+            continue
+        seen.add(item.posting_id)
+        kept.append(verify_facts(item, by_id[item.posting_id], audit))
+    return kept
+
+
+def analyse_batch(inp: BatchInput) -> dict[str, Any]:
+    """Extract and verify per-posting facts for one batch. Never raises.
+
+    1. One structured call (schema-validation retries are inside ask_structured).
+    2. Drop invented ids and duplicates; check every fact against the posting text.
+    3. Postings the model skipped are asked about ONCE more, on their own.
+    A batch that still fails is recorded; its postings fall back to the title rule.
+    """
+    batch = inp["postings"]
+    by_id = {p.id: p for p in batch}
+    audit = ExtractionAudit()
+    seen: set[str] = set()
     try:
-        result = ask_structured(
-            BatchExtraction,
-            EXTRACT_SYSTEM,
-            f"Target role: {inp['role_context']}\n\nPostings ({len(batch)}):\n<postings>\n{text}\n</postings>",
-        )
-    except Exception as exc:  # LLM/API/validation failure after all retries
+        kept = _accept(_extract(batch, inp["role_context"]), by_id, seen, audit)
+    except Exception as exc:  # LLM/API/validation failure after all retries; no interrupt() here
         return {
             "failed_batches": [inp["batch_id"]],
             "errors": [redact_secrets(f"Analysis batch {inp['batch_id']} failed: {exc.__class__.__name__}: {str(exc)[:160]}")],
         }
 
-    # Keep only items for postings that are really in this batch, once each.
-    kept: list[PostingFacts] = []
-    seen: set[str] = set()
-    for item in result.items:
-        if item.posting_id in ids and item.posting_id not in seen:
-            kept.append(item)
-            seen.add(item.posting_id)
+    missing = [p for p in batch if p.id not in seen]
+    if missing:
+        audit.re_asked = len(missing)
+        try:
+            kept += _accept(_extract(missing, inp["role_context"]), {p.id: p for p in missing}, seen, audit)
+        except Exception:  # the first answer is still usable; the gap is reported below
+            pass
+    audit.still_missing = len(batch) - len(seen)
+
     warnings = []
-    if len(kept) < len(batch):
-        warnings.append(f"Batch {inp['batch_id']}: the model returned facts for {len(kept)} of {len(batch)} postings.")
-    return {"extractions": kept, "warnings": warnings}
+    if audit.still_missing:
+        warnings.append(f"Batch {inp['batch_id']}: the model returned facts for {len(seen)} of {len(batch)} postings.")
+    return {"extractions": kept, "extraction_audit": [audit], "warnings": warnings}
 
 
 # ---------- deterministic statistics ----------

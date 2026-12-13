@@ -9,3 +9,11 @@ gatherUsageStats = false
 
 [client]
 showErrorDetails = false   # never show tracebacks (they could contain request data) to end users
+
+[theme]
+# Indigo accent on a light, high-contrast base (text #1E293B on white: WCAG AA).
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FB"
+textColor = "#1E293B"
+font = "sans serif"

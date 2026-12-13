@@ -116,10 +116,12 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
             {"median": pay.median, "p25": pay.p25, "p75": pay.p75, "postings_with_pay": pay.n_disclosed})
 
     disclosed = _pct(pay.disclosure_rate)
+    # This finding is about ALL relevant postings (the denominator). Cite postings that state pay when
+    # there are any; when none do, cite sample relevant postings, which show the absence of stated pay.
     add("pay_disclosure", "compensation",
         f"{disclosed}% of relevant postings ({pay.n_disclosed} of {pay.n_relevant}) state pay; "
         f"{pay.n_predicted_excluded} site-estimated salaries were excluded.",
-        n, coverage, pay.evidence_ids[:5],
+        n, coverage, pay.evidence_ids[:5] or sample_ids,
         {"disclosure_pct": disclosed, "postings_with_pay": pay.n_disclosed,
          "relevant_postings": pay.n_relevant, "predicted_excluded": pay.n_predicted_excluded})
 

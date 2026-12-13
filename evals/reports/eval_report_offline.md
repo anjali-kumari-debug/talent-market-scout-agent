@@ -1,15 +1,15 @@
 # Evaluation report (offline)
 
-Generated 2026-12-13 16:35:05 IST · commit 24eb3a0 (uncommitted changes) · Python 3.13.16  
+Generated 2026-12-13 23:09:09 IST · commit 01ac2d5 (uncommitted changes) · Python 3.13.16  
 Reproduce: `python -m evals.harness`
 
 ## Automated test suite (offline, by area)
 
-pytest: **287 passed, 0 failed, 0 skipped** of 287 collected (8.8s). Live tests are deselected by default.
+pytest: **293 passed, 0 failed, 0 skipped** of 293 collected (9.3s). Live tests are deselected by default.
 
 | Area | Tests | Passed | Failed |
 |---|---|---|---|
-| 01 Unit: analytics, normalisation, validation, routing | 92 | 92 | 0 |
+| 01 Unit: analytics, normalisation, validation, routing | 94 | 94 | 0 |
 | 02 Integration: LangGraph state transitions | 35 | 35 | 0 |
 | 03 Interrupt and resume | 29 | 29 | 0 |
 | 04 Model-selected tool execution | 25 | 25 | 0 |

@@ -6,6 +6,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
 
+# Fail fast if keys are missing (otherwise the live tests silently skip).
+for k in ANTHROPIC_API_KEY ADZUNA_APP_ID ADZUNA_APP_KEY; do
+  if [[ -z "${!k:-}" ]] && ! grep -qE "^${k}=.+" .env 2>/dev/null; then
+    echo "Missing $k: add it to .env and SAVE the file, then re-run." >&2
+    exit 1
+  fi
+done
+
 echo "== 1/3 Live smoke test (1 Adzuna call + 1 LLM call)"
 $PY -m pytest -m live -v
 

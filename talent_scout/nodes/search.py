@@ -16,14 +16,15 @@ from __future__ import annotations
 import re
 import time
 from typing import Any, Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from talent_scout.analytics.relevance import title_matches
+from talent_scout.analytics.relevance import seniority_conflict, title_matches
 from talent_scout.config import SUPPORTED_COUNTRIES, get_settings
 from talent_scout.llm import ask_structured, get_tool_llm
 from talent_scout.prompts import BROADEN_INSTRUCTIONS, FETCH_SYSTEM, PLAN_SYSTEM
-from talent_scout.state import AgentState, Posting, SearchPlan, SearchRecord
+from talent_scout.state import AgentState, Posting, SearchCounts, SearchPlan, SearchRecord
 from talent_scout.tools.adzuna import search_jobs
 
 TOOLS = [search_jobs]
@@ -53,7 +54,7 @@ def plan_search(state: AgentState) -> dict[str, Any]:
         "title_variants": titles or [req.role or state["raw_request"]],
         "country_code": country,
         "max_days_old": max(7, min(plan.max_days_old, 90)),
-        "target_postings": max(50, min(plan.target_postings, 300)),
+        "target_postings": max(get_settings().min_postings, min(plan.target_postings or get_settings().target_postings, 300)),
         "exclude_terms": excludes,
     })
     kickoff = HumanMessage(f"Search plan:\n{plan.model_dump_json(indent=2)}\n\nExecute this plan now.")
@@ -171,25 +172,51 @@ def _norm(text: str | None) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
-def dedupe_postings(postings: list[Posting]) -> list[Posting]:
-    """Remove duplicates in two passes:
-    1. Same Adzuna id (the same ad returned by two of our searches).
-    2. Same normalised title + company + location (the same job re-posted on
-       several job boards under different ids). Skipped when company is unknown,
-       to avoid merging genuinely different jobs.
+TRACKING_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|ref|source|src)$", re.IGNORECASE)
+
+
+def normalise_url(url: str | None) -> str:
+    """Comparable form of a source URL: lower-case host, no trailing slash, no tracking params."""
+    if not url:
+        return ""
+    parts = urlsplit(url.strip())
+    if not parts.netloc:
+        return ""
+    query = sorted((k, v) for k, v in parse_qsl(parts.query) if not TRACKING_PARAMS.match(k))
+    return f"{parts.netloc.lower()}{parts.path.rstrip('/')}" + (f"?{urlencode(query)}" if query else "")
+
+
+def fingerprint(p: Posting) -> tuple[str, ...] | None:
+    """Conservative fallback key for the same ad under different ids.
+
+    Title + employer + location alone is NOT enough: one employer often has two
+    real openings with the same title in the same city. So the start of the
+    description must match too, and postings without an employer or a
+    description are never merged by fingerprint.
     """
-    seen_ids: set[str] = set()
-    seen_keys: set[tuple[str, str, str]] = set()
+    desc = _norm(p.description)[:160]
+    if not (p.company and desc):
+        return None
+    return (_norm(p.title), _norm(p.company), _norm(p.location), desc)
+
+
+def dedupe_postings(postings: list[Posting]) -> list[Posting]:
+    """Remove duplicates, keeping the first copy, by (in order):
+    1. Same source posting id (the same ad returned by two of our searches).
+    2. Same normalised source URL (tracking parameters ignored).
+    3. Same conservative fingerprint (see `fingerprint`).
+    """
+    seen: set = set()
     unique: list[Posting] = []
     for p in postings:
-        if p.id and p.id in seen_ids:
+        keys = {("id", p.id)} if p.id else set()
+        if url := normalise_url(p.redirect_url):
+            keys.add(("url", url))
+        if fp := fingerprint(p):
+            keys.add(("fp", fp))
+        if keys & seen:
             continue
-        key = (_norm(p.title), _norm(p.company), _norm(p.location))
-        if p.company and key in seen_keys:
-            continue
-        seen_ids.add(p.id)
-        if p.company:
-            seen_keys.add(key)
+        seen |= keys
         unique.append(p)
     return unique
 
@@ -222,7 +249,10 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
     searched_titles: list[str] = []
     location_widened = False
 
+    req = state["request"]
+    counts = SearchCounts()
     for rec in state.get("search_log") or []:
+        counts.raw_fetched += len(rec.postings)
         if rec.status == "refused":
             warnings.append(f"A search was not run: {rec.error}.")
             continue
@@ -232,6 +262,13 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
             # The model searched the wrong country: never mix those postings in.
             warnings.append(f"Ignored results of a search in country '{rec.country}' "
                             f"(the plan is for '{plan.country_code}').")
+            counts.wrong_country_excluded += len(rec.postings)
+            continue
+        if req.location_is_strict and _is_wider(rec.where, plan.where):
+            # The user insisted on this place: a wider search must not leak in.
+            warnings.append(f"Ignored results of a search in '{rec.where or 'the whole country'}': "
+                            f"the request is limited to {plan.where}.")
+            counts.outside_location_excluded += len(rec.postings)
             continue
         raw.extend(rec.postings)
         if rec.attempt == 0:
@@ -244,20 +281,31 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
             location_widened = True
 
     postings = dedupe_postings(raw)
+    counts.duplicates_removed = len(raw) - len(postings)
+    counts.unique = len(postings)
     # Stage-1 relevance: flag postings whose title fits a title we planned OR
     # actually searched (broaden attempt 1 adds synonyms; without them here the
     # synonym results could never count toward "enough"). The LLM still judges
     # real relevance during analysis (stage 2).
     variants = list(plan.title_variants) + searched_titles
-    if state["request"].role:
-        variants.append(state["request"].role)
-    postings = [p.model_copy(update={"title_match": title_matches(p.title, variants)}) for p in postings]
+    if req.role:
+        variants.append(req.role)
+    flagged = []
+    for p in postings:
+        fits_title = title_matches(p.title, variants)
+        wrong_level = fits_title and seniority_conflict(p.title, req.seniority)
+        counts.title_mismatch += not fits_title
+        counts.seniority_mismatch += wrong_level
+        flagged.append(p.model_copy(update={"title_match": fits_title and not wrong_level}))
+    postings = flagged
     n_match = sum(p.title_match for p in postings)
     already = set(state.get("errors") or [])
     s = get_settings()
     retries = state.get("broaden_retries", 0)
-    notes = [f"Fetch attempt {retries + 1}: {len(raw)} postings fetched, {len(postings)} unique after dedupe, "
-             f"{n_match} with a matching title."]
+    counts.title_relevant = n_match
+    notes = [f"Fetch attempt {retries + 1}: {counts.raw_fetched} fetched, {counts.duplicates_removed} duplicates, "
+             f"{counts.unique} unique, {counts.title_mismatch} off-role titles, "
+             f"{counts.seniority_mismatch} wrong seniority, {n_match} relevant by title."]
     if n_match < s.min_postings and retries >= s.max_broaden_retries:
         warnings.append(
             f"Only {n_match} relevant postings after {retries} broadened searches "
@@ -267,6 +315,7 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
         "postings": postings,
         "total_available": total_available,
         "location_widened": location_widened,
+        "search_counts": counts,
         "errors": [e for e in dict.fromkeys(tool_errors) if e not in already],
         "notes": notes,
         "warnings": list(dict.fromkeys(warnings)),
@@ -287,10 +336,15 @@ def route_enough_postings(state: AgentState) -> Literal["enough", "broaden"]:
 # ---------- broaden ----------
 
 def broaden(state: AgentState) -> dict[str, Any]:
-    """Tell the fetch model how to widen the search. Each attempt has a fixed strategy
-    (1: more title synonyms + older postings, 2: wider location), so retries differ."""
+    """Tell the fetch model how to widen the search. Each attempt has a fixed strategy so retries differ:
+    1: title synonyms and looser keyword exclusions (same place, same dates)
+    2: longer date range, plus a wider area ONLY if the user did not insist on the place.
+    Country, role family and stated seniority are never relaxed."""
     attempt = state.get("broaden_retries", 0) + 1
-    template = BROADEN_INSTRUCTIONS.get(attempt, BROADEN_INSTRUCTIONS[max(BROADEN_INSTRUCTIONS)])
+    key = attempt
+    if attempt >= 2 and state["request"].location_is_strict:
+        key = "2_strict"  # the user fixed the place: widen time, never geography
+    template = BROADEN_INSTRUCTIONS.get(key, BROADEN_INSTRUCTIONS[2])
     instruction = template.format(
         found=sum(p.title_match for p in state.get("postings") or []), needed=get_settings().min_postings
     )

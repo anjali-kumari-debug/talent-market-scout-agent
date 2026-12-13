@@ -199,6 +199,11 @@ def candidate_titles(relevant: list[Posting], role: str) -> list[str]:
 
 
 def build_recommendations(stats: MarketStats, title: str) -> Recommendations:
+    if stats.demand.n_relevant == 0:
+        # No postings, no recommendations: echoing the user's own role back would look like evidence.
+        return Recommendations(job_title=None, top_skills=[],
+                               note="No recommendations: no relevant postings were found to base them on.",
+                               salary_band_note="No band: no postings disclose pay.")
     pay = stats.salary
     band, note = None, None
     if pay.median is not None and pay.n_disclosed >= MIN_PAY_FOR_BAND:
@@ -288,6 +293,8 @@ def write_brief(state: AgentState) -> dict[str, Any]:
             batches=state.get("batches_total", 0),
             failed_batches=stats.failed_batches,
             broaden_retries=state.get("broaden_retries", 0),
+            search_funnel=state["search_counts"].model_dump() if state.get("search_counts") else {},
+            llm_irrelevant=sum(not f.is_relevant for f in state.get("extractions") or []),
             assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
             limitations=limitations,
             warnings=list(dict.fromkeys(state.get("warnings") or [])),

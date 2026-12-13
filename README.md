@@ -183,6 +183,20 @@ that insight's computed facts. If it doesn't, the plain computed sentence is kep
 | A failed analysis batch | skipped, with confidence lowered |
 | Zero postings | a valid "insufficient data" brief, never a crash |
 
+### Search quality: dedupe, relevance, broadening
+- **Dedupe** (first copy wins): same source id → same normalised URL (tracking parameters ignored) → same
+  title + employer + location **and** the same opening description text. Without an employer or description
+  two postings are never merged, so two real openings at one employer are kept.
+- **Relevance, stage 1 (code):** the title must fit a planned or searched title, and must not contradict a
+  requested seniority ("Intern" for a senior request). **Stage 2 (LLM):** judges every analysed posting.
+- **Thresholds (design choices, configurable):** `MIN_POSTINGS=30` relevant postings is "enough" (it matches the
+  High-confidence threshold); the plan aims for `TARGET_POSTINGS=100`.
+- **Broadening, at most 2 retries:** 1) title synonyms and looser keyword exclusions, same place and dates;
+  2) 90-day window, plus a wider area only if the user did not insist on the place. Country, role family and
+  seniority are never relaxed. HTTP retries (3 per page) are separate and never count as broadening.
+- **Funnel in every brief:** fetched → duplicates → off-role → wrong seniority → judged irrelevant by the LLM.
+- **Zero postings:** "Insufficient data" outlook, no insights and no recommendations.
+
 ## Known limitations
 - **Data licence and attribution.** Adzuna's terms allow personal and academic research free of charge and
   require crediting Adzuna as the source of salary and vacancy data; every brief does so. Commercial analysis

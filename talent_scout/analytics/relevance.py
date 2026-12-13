@@ -48,3 +48,20 @@ def title_matches(title: str, variants: list[str]) -> bool:
         if overlap > 0.5:
             return True
     return False
+
+
+# Seniority words that clearly contradict a requested level. Only explicit
+# conflicts are filtered here; anything subtler is left to the LLM (stage 2).
+JUNIOR_WORDS = {"intern", "internship", "trainee", "junior", "jr", "graduate", "entry", "apprentice", "fresher"}
+SENIOR_WORDS = {"senior", "sr", "lead", "principal", "staff", "head", "director", "vp", "chief"}
+CONFLICTS = {
+    "senior": JUNIOR_WORDS, "lead": JUNIOR_WORDS,
+    "intern": SENIOR_WORDS, "junior": SENIOR_WORDS,
+    "mid": {"intern", "internship", "trainee", "apprentice", "principal", "director", "vp", "chief", "head"},
+}
+
+
+def seniority_conflict(title: str, seniority: str | None) -> bool:
+    """True if the title's own words contradict the requested seniority."""
+    words = set(re.sub(r"[^a-z0-9]+", " ", title.lower()).split())
+    return bool(words & CONFLICTS.get(seniority or "", set()))

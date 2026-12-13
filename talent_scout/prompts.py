@@ -7,6 +7,7 @@ Rules:
 - If clarifying answers are provided, they override the original request.
 - country_code: the ISO 3166-1 alpha-2 code (lowercase) of the country the location is in.
   For a US state such as "Texas" use "us". Leave it null if the location is missing.
+- location_is_strict: true only when the user insists on the place ("only in Pune", "must be in Austin").
 - Leave a field null when it was not given."""
 
 CLARITY_SYSTEM = """You decide whether a hiring request is specific enough to research the job market.
@@ -68,13 +69,18 @@ How to work:
 BROADEN_INSTRUCTIONS = {
     1: (
         "Too few relevant postings so far ({found}, need {needed}). Broaden attempt 1 of 2: "
-        "search 2-3 additional close title synonyms you have not tried yet, keep the same location, "
-        "and allow postings up to 60 days old."
+        "search 2-3 close title synonyms you have not tried yet (same job family and seniority), and drop "
+        "exclude_terms if they may be removing genuine matches. Keep the same country, location and date range."
     ),
     2: (
         "Still too few postings ({found}, need {needed}). Broaden attempt 2 of 2: "
-        "widen the location to the surrounding region or the whole country (where=\"\"), "
-        "re-run the main title(s), and allow postings up to 90 days old."
+        "allow postings up to 90 days old and widen the location to the surrounding region or the whole "
+        "country (where=\"\"). Keep the same country, role family and seniority."
+    ),
+    "2_strict": (
+        "Still too few postings ({found}, need {needed}). Broaden attempt 2 of 2: "
+        "allow postings up to 90 days old. The user insisted on this location, so keep exactly the same "
+        "where, country, role family and seniority."
     ),
 }
 

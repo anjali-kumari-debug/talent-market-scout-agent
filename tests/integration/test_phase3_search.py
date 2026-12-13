@@ -83,7 +83,7 @@ def test_plan_is_clamped_to_safe_bounds(monkeypatch):
     plan = out["search_plan"]
     assert plan.title_variants == ["A", "B", "C", "D"]          # max 4, deduped
     assert plan.country_code == "in"                             # unsupported -> the request's country
-    assert (plan.max_days_old, plan.target_postings) == (90, 50)
+    assert (plan.max_days_old, plan.target_postings) == (90, 30)   # target never below the 'enough' threshold
 
 
 # ---------- decision 2: enough postings, or broaden (max 2) ----------

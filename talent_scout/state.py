@@ -31,6 +31,10 @@ class HiringRequest(BaseModel):
     seniority: Optional[Literal["intern", "junior", "mid", "senior", "lead", "any"]] = None
     work_mode: Optional[Literal["remote", "hybrid", "onsite", "any"]] = None
     currency: Optional[str] = Field(None, description="ISO 4217 code if the user asked for one, e.g. 'USD'.")
+    location_is_strict: bool = Field(
+        False, description="True only if the user insisted on this exact place ('only in Pune', 'must be Austin'). "
+                           "Then the search may never widen to other places.",
+    )
 
 
 class ClarityAssessment(BaseModel):
@@ -136,6 +140,19 @@ class SearchRecord(BaseModel):
     postings: list[Posting] = []     # the source evidence returned by this call
 
 
+class SearchCounts(BaseModel):
+    """Where postings went between the raw API results and the relevant sample (all attempts)."""
+
+    raw_fetched: int = 0             # postings returned by every executed search
+    wrong_country_excluded: int = 0  # from searches outside the planned country
+    outside_location_excluded: int = 0  # from wider searches when the user's location is strict
+    duplicates_removed: int = 0
+    unique: int = 0
+    title_mismatch: int = 0          # stage 1: title doesn't fit the role
+    seniority_mismatch: int = 0      # stage 1: title contradicts the requested seniority
+    title_relevant: int = 0          # stage 1 survivors: these drive "enough or broaden"
+
+
 # ---------- The graph state ----------
 
 class AgentState(TypedDict, total=False):
@@ -166,6 +183,7 @@ class AgentState(TypedDict, total=False):
     postings: list[Posting]               # unique postings collected so far (title_match flag set)
     total_available: int                  # Adzuna's own count for the original (pre-broaden) searches
     location_widened: bool                # a search used a different location than the plan (fact, from tool args)
+    search_counts: SearchCounts           # raw -> unique -> relevant funnel (recomputed each attempt)
     broaden_retries: int                  # times we broadened (spec: max 2)
 
     # Step 4: analysis (parallel batches via Send)

@@ -129,7 +129,8 @@ class SalaryBand(BaseModel):
 
 
 class Recommendations(BaseModel):
-    job_title: str
+    job_title: Optional[str]                 # None when there is no evidence to recommend from
+    note: Optional[str] = None
     salary_band: Optional[SalaryBand] = None
     salary_band_note: Optional[str] = None
     top_skills: list[str]
@@ -152,6 +153,8 @@ class RunNotes(BaseModel):
     batches: int
     failed_batches: int
     broaden_retries: int
+    search_funnel: dict[str, int] = {}       # raw -> duplicates -> unique -> relevant counts (SearchCounts)
+    llm_irrelevant: int = 0                  # analysed postings the LLM judged off-target (stage 2)
     assumptions: list[str]
     limitations: list[str]
     warnings: list[str] = []  # run-specific issues that weaken findings (limited data, partial batches)

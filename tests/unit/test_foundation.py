@@ -32,7 +32,8 @@ def env(monkeypatch):
 def test_settings_defaults(env):
     s = env(LLM_MODEL=None, MIN_POSTINGS=None, MAX_BROADEN_RETRIES=None)
     assert s.llm_model == "anthropic:claude-opus-5-5"
-    assert s.min_postings == 25 and s.max_broaden_retries == 2 and s.max_clarify_rounds == 2
+    assert s.min_postings == 30 and s.target_postings == 100
+    assert s.max_broaden_retries == 2 and s.max_clarify_rounds == 2
 
 
 def test_settings_read_from_environment(env):

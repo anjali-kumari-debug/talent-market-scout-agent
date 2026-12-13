@@ -16,3 +16,6 @@ __pycache__/
 
 # Streamlit secrets (deployment keys)
 .streamlit/secrets.toml
+
+# Evaluation scratch output (the .md/.json reports are kept)
+evals/reports/junit_offline.xml

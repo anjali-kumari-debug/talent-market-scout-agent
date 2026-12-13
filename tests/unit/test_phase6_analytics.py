@@ -5,6 +5,8 @@ Every expected number below is worked out in the comment next to it.
 
 from __future__ import annotations
 
+import pytest
+
 from datetime import datetime, timezone
 
 from talent_scout.analytics.demand import demand_stats, employer_key
@@ -140,3 +142,13 @@ def test_overlapping_provider_totals_are_not_summed():
     out = collect_postings(state)
     assert out["total_available"] == 500                    # largest ORIGINAL query, not 500 + 300 or 9,000
     assert out["search_counts"].raw_fetched == 7 and out["search_counts"].unique == 5   # sample != provider total
+
+
+@pytest.mark.parametrize("text, has_period", [
+    ("Company 6 hiring in Paris to expand", False),   # 'pa' inside words is NOT a pay period
+    ("Salary 12 LPA", True), ("INR 9,00,000 p.a.", True), ("9 lakh pa", True),
+    ("$40 per hour", True), ("paid monthly", True), ("CTC 10L", True),
+])
+def test_pay_period_words_need_whole_words(text, has_period):
+    from talent_scout.analytics.verify import PAY_PERIOD_WORDS
+    assert bool(PAY_PERIOD_WORDS.search(text)) is has_period

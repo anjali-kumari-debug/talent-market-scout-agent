@@ -17,7 +17,7 @@ from talent_scout.schemas.brief import ExtractionAudit, PostingFacts
 from talent_scout.state import Posting
 
 PAY_PERIOD_WORDS = re.compile(
-    r"per\s+(hour|hr|day|month|annum|year)|hourly|daily|monthly|annual(ly)?|yearly|p\.?\s?a\.?|/\s?(hr|hour|day|month|mo|year|yr)\b"
+    r"per\s+(hour|hr|day|month|annum|year)|hourly|daily|monthly|annual(ly)?|yearly|\bp\.\s?a\b\.?|/\s?(hr|hour|day|month|mo|year|yr)\b"
     r"|\bpa\b|\blpa\b|\bctc\b",
     re.IGNORECASE,
 )

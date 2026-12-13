@@ -1,0 +1,47 @@
+# HELD-OUT hiring requests (live evaluation only).
+#
+# Frozen 2026-12-13. None of these requests, roles or cities were used while writing or
+# tuning prompts, fixtures or the fake LLM (those use Data Analyst/Bangalore and
+# Engineer/Texas; the dev set is cases.yaml). Labels were decided BEFORE any run.
+# Rule: if a held-out case fails, do not tune prompts against it and re-score it here.
+# Move it to cases.yaml (dev set) and add a fresh held-out case instead.
+#
+# should_pause: the label for clarification accuracy.
+#   true  = role or location is missing, ambiguous, or outside data coverage
+#   false = a recruiter could search this as written
+# answers: replies a user would give if the agent asks (used for every round).
+
+- name: ho_pharmacist_manchester
+  request: "Hospital pharmacist in Manchester"
+  should_pause: false
+
+- name: ho_senior_mech_pune_onsite
+  request: "Senior mechanical design engineer, Pune, on-site"
+  should_pause: false
+
+- name: ho_ux_designer_no_location
+  request: "UX designer"
+  should_pause: true            # no location
+  answers: ["Product UX designer", "Berlin"]
+
+- name: ho_manager_ambiguous
+  request: "Manager, Toronto"
+  should_pause: true            # which kind of manager?
+  answers: ["Retail store manager", "Toronto"]
+
+- name: ho_electrician_melbourne
+  request: "Licensed electrician Melbourne"
+  should_pause: false
+
+- name: ho_cloud_architect_singapore
+  request: "Cloud solutions architect (AWS), Singapore"
+  should_pause: false
+
+- name: ho_unsupported_location
+  request: "Nurse, Nairobi"
+  should_pause: true            # outside the jobs-data coverage
+  answers: ["Use Johannesburg instead"]
+
+- name: ho_paris_accountant_eur
+  request: "Comptable / accountant in Paris, salary in EUR"
+  should_pause: false

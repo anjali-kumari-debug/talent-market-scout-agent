@@ -75,6 +75,19 @@ streamlit run app.py                                                 # web UI (h
 
 ## Tests and evaluation
 
+**Evaluation harness:** `python -m evals.harness` (offline, no keys) or `python -m evals.harness --live`
+(real APIs, costs money). It writes `evals/reports/eval_report_<mode>.md` and `.json`:
+- the pytest suite grouped into 12 areas;
+- 12 deterministic mocked scenarios, whose numbers are checked against an independent oracle computed
+  from the fixture design;
+- metrics: clarification accuracy, resume success, tool success, numerical correctness, schema validity,
+  evidence integrity, failure recovery;
+- API calls, LLM calls, duration, and token usage (live only).
+
+`evals/heldout.yaml` holds requests that were frozen before any run and never used to tune prompts.
+Offline results prove the plumbing, not real-model quality.
+
+
 ```bash
 pytest               # 53 offline tests: fake LLM + fake HTTP, no keys, no cost (~1 s)
 pytest -m live       # smoke tests against the real Adzuna API and LLM (needs .env)

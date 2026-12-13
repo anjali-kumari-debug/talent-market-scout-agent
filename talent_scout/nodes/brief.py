@@ -1,0 +1,271 @@
+"""Step 5: build the market brief.
+
+1. Code turns MarketStats into candidate insights (numbers, n, confidence, evidence ids)
+   with plain template sentences.
+2. ONE LLM call rewrites the sentences and the summary for a client (BriefNarrative).
+3. A number guard checks every number the LLM wrote against that insight's facts.
+   Any sentence with an unknown number is replaced by the template sentence.
+4. Code adds recommendations, the outlook and run notes, then renders Markdown.
+
+If the LLM call fails entirely, the template sentences are used: the brief is
+plainer but still correct.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from datetime import datetime, timezone
+from typing import Any
+
+from langchain_core.messages import AIMessage
+
+from talent_scout.analytics.confidence import coverage_caveats, pay_caveats, score_confidence
+from talent_scout.analytics.outlook import LIMITATION, hiring_outlook
+from talent_scout.config import get_settings
+from talent_scout.llm import ask_structured
+from talent_scout.nodes.analyse import relevant_postings
+from talent_scout.prompts import NARRATIVE_SYSTEM
+from talent_scout.render import render_markdown
+from talent_scout.schemas.brief import (
+    BriefNarrative,
+    Insight,
+    MarketBrief,
+    MarketStats,
+    Recommendations,
+    RunNotes,
+    SalaryBand,
+    count_sentences,
+)
+from talent_scout.state import AgentState, Posting
+
+MIN_PAY_FOR_BAND = 3  # fewer disclosed salaries than this: no band, just a note
+# Numbers that may appear in text without being "data" (P25/P75, "last 7 days", "top 5").
+ALWAYS_ALLOWED = {1, 2, 3, 5, 7, 25, 30, 50, 75}
+
+
+def _money(v: float) -> str:
+    return f"{v:,.0f}"
+
+
+def _pct(share: float) -> int:
+    return round(share * 100)
+
+
+# ---------- 1. candidate insights (all numbers from code) ----------
+
+def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]:
+    d, pay = stats.demand, stats.salary
+    coverage = coverage_caveats(stats.location_widened, stats.failed_batches)
+    sample_ids = [p.id for p in relevant[:5]]
+    insights: list[Insight] = []
+
+    def add(id_, dim, statement, n, caveats, evidence, facts):
+        level, reason = score_confidence(n, caveats)
+        insights.append(Insight(
+            id=id_, dimension=dim, statement=statement, n_postings=n, confidence=level,
+            confidence_reason=reason, evidence_posting_ids=evidence, facts=facts,
+        ))
+
+    n = d.n_relevant
+    volume = f"{n} relevant postings from {d.distinct_employers} employers were found in the search window"
+    facts: dict[str, Any] = {"relevant_postings": n, "distinct_employers": d.distinct_employers}
+    if d.total_available:
+        volume += f", out of about {d.total_available:,} listings returned for the main search"
+        facts["total_available"] = d.total_available
+    add("demand_volume", "demand", volume + ".", n, coverage, sample_ids, facts)
+
+    dated = d.posted_last_7_days + d.posted_8_to_30_days + d.posted_over_30_days
+    if dated:
+        fresh = _pct(d.posted_last_7_days / dated)
+        add("demand_recency", "demand",
+            f"{fresh}% of postings were published in the last 7 days (median age {d.median_age_days} days).",
+            dated, coverage, sample_ids,
+            {"share_last_7_days_pct": fresh, "posted_last_7_days": d.posted_last_7_days,
+             "median_age_days": d.median_age_days or 0})
+
+    if d.top_employers:
+        top = d.top_employers[:3]
+        names = ", ".join(f"{e.name} ({e.n_postings})" for e in top)
+        top5 = _pct(d.top5_employer_share)
+        add("demand_employers", "demand",
+            f"Top hiring employers are {names}; the top five account for {top5}% of postings.",
+            n, coverage,
+            [p.id for p in relevant if p.company == top[0].name][:5],
+            {"top5_share_pct": top5, **{f"employer_{i + 1}_postings": e.n_postings for i, e in enumerate(top)}})
+
+    if pay.median is not None:
+        add("pay_range", "compensation",
+            f"Advertised annual pay has a median of {_money(pay.median)} {pay.currency}, with the middle 50% "
+            f"between {_money(pay.p25)} and {_money(pay.p75)} {pay.currency} ({pay.n_disclosed} postings).",
+            pay.n_disclosed, pay_caveats(pay.p25, pay.median, pay.p75, pay.disclosure_rate) + coverage,
+            pay.evidence_ids,
+            {"median": pay.median, "p25": pay.p25, "p75": pay.p75, "postings_with_pay": pay.n_disclosed})
+
+    disclosed = _pct(pay.disclosure_rate)
+    add("pay_disclosure", "compensation",
+        f"{disclosed}% of relevant postings ({pay.n_disclosed} of {pay.n_relevant}) state pay; "
+        f"{pay.n_predicted_excluded} site-estimated salaries were excluded.",
+        n, coverage, pay.evidence_ids,
+        {"disclosure_pct": disclosed, "postings_with_pay": pay.n_disclosed,
+         "relevant_postings": pay.n_relevant, "predicted_excluded": pay.n_predicted_excluded})
+
+    if stats.skills:
+        top = stats.skills[:3]
+        listed = ", ".join(f"{s.skill} ({_pct(s.share)}%)" for s in top)
+        add("skills_top", "skills",
+            f"The most requested skills are {listed} of relevant postings.",
+            n, coverage, top[0].evidence_ids,
+            {f"skill_{i + 1}_pct": _pct(s.share) for i, s in enumerate(top)}
+            | {f"skill_{i + 1}_postings": s.n_postings for i, s in enumerate(top)})
+
+    known_modes = {k: v for k, v in d.work_mode_mix.items() if k != "unknown"}
+    stated = sum(known_modes.values())
+    if stated:
+        mode, count = max(known_modes.items(), key=lambda kv: kv[1])
+        share = _pct(count / stated)
+        add("work_mode", "demand",
+            f"Of {stated} postings that state a work mode, {share}% are {mode}.",
+            stated, coverage, sample_ids, {"postings_stating_mode": stated, "share_pct": share})
+    return insights
+
+
+# ---------- 3. number guard ----------
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def numbers_in(text: str) -> list[float]:
+    return [float(m.replace(",", "")) for m in _NUMBER.findall(text)]
+
+
+def numbers_allowed(text: str, facts: dict[str, Any]) -> bool:
+    allowed = {float(v) for v in facts.values() if isinstance(v, (int, float))} | {float(v) for v in ALWAYS_ALLOWED}
+    for num in numbers_in(text):
+        if not any(abs(num - a) <= max(0.5, abs(a) * 0.005) for a in allowed):
+            return False
+    return True
+
+
+# ---------- summary + recommendations ----------
+
+def template_summary(role: str, location: str, stats: MarketStats) -> str:
+    d, pay = stats.demand, stats.salary
+    if d.n_relevant == 0:
+        return (f"No relevant postings were found for {role} in {location} in the search window. "
+                f"This brief rests on insufficient data and should not guide pay or skill decisions.")
+    first = f"We found {d.n_relevant} relevant {role} postings in {location} from {d.distinct_employers} employers."
+    if pay.median is not None:
+        second = (f"Median advertised annual pay is {_money(pay.median)} {pay.currency}, "
+                  f"based on {pay.n_disclosed} postings that state pay.")
+    else:
+        second = "Too few postings state pay to estimate a salary range."
+    return f"{first} {second}"
+
+
+def candidate_titles(relevant: list[Posting], role: str) -> list[str]:
+    counts = Counter(" ".join(p.title.split()).title() for p in relevant if p.title)
+    titles = [t for t, _ in counts.most_common(5)]
+    return titles or [role.title()]
+
+
+def build_recommendations(stats: MarketStats, title: str) -> Recommendations:
+    pay = stats.salary
+    band, note = None, None
+    if pay.median is not None and pay.n_disclosed >= MIN_PAY_FOR_BAND:
+        band = SalaryBand(low=pay.p25, high=pay.p75, currency=pay.currency,
+                          basis=f"P25-P75 of {pay.n_disclosed} postings that disclose pay")
+    else:
+        note = f"No band: only {pay.n_disclosed} posting(s) disclose pay (need {MIN_PAY_FOR_BAND})."
+    return Recommendations(job_title=title, salary_band=band, salary_band_note=note,
+                           top_skills=[s.skill for s in stats.skills[:5]])
+
+
+def search_queries(state: AgentState) -> list[str]:
+    queries = []
+    for m in state.get("messages") or []:
+        if isinstance(m, AIMessage):
+            for call in m.tool_calls:
+                a = call.get("args", {})
+                queries.append(f"{a.get('what')} | {a.get('where') or 'all'} | {a.get('country')} | "
+                               f"{a.get('max_days_old', 30)}d | {a.get('pages', 1)}p")
+    return queries
+
+
+# ---------- the node ----------
+
+def write_brief(state: AgentState) -> dict[str, Any]:
+    stats: MarketStats = state["stats"]
+    req = state["request"]
+    role = req.role or state["raw_request"]
+    location = req.location or state["search_plan"].where or state["search_plan"].country_code.upper()
+
+    relevant = relevant_postings(state)
+
+    insights = build_insights(stats, relevant)
+    titles = candidate_titles(relevant, role)
+    summary = template_summary(role, location, stats)
+    title = titles[0]
+    notes: list[str] = []
+
+    if stats.demand.n_relevant > 0:
+        try:
+            narrative = ask_structured(BriefNarrative, NARRATIVE_SYSTEM, _narrative_input(role, location, insights, titles))
+            wording = {w.insight_id: w.statement for w in narrative.insights}
+            all_facts = {f"{i.id}.{k}": v for i in insights for k, v in i.facts.items()}
+            for ins in insights:
+                text = wording.get(ins.id, "").strip()
+                if text and numbers_allowed(text, ins.facts):
+                    ins.statement = text
+                elif text:
+                    notes.append(f"Kept the computed wording for '{ins.id}': the rewrite used numbers not in its evidence.")
+            if 2 <= count_sentences(narrative.summary) <= 3 and numbers_allowed(narrative.summary, all_facts):
+                summary = narrative.summary.strip()
+            else:
+                notes.append("Kept the computed summary: the rewrite failed the length or number check.")
+            if narrative.recommended_title in titles:
+                title = narrative.recommended_title
+        except Exception as exc:  # wording is optional; the numbers are already correct
+            notes.append(f"Wording step failed ({exc.__class__.__name__}); used computed sentences.")
+
+    s = get_settings()
+    limitations = [
+        LIMITATION,
+        "Adzuna returns description snippets, so skill counts are lower bounds.",
+        "Pay statistics exclude Adzuna's predicted salaries and use only employer-stated pay.",
+    ]
+    if stats.demand.n_relevant < s.min_postings:
+        limitations.append(f"Fewer than {s.min_postings} relevant postings: treat findings as directional.")
+
+    brief = MarketBrief(
+        role=role,
+        location=location,
+        summary=summary,
+        insights=insights,
+        recommendations=build_recommendations(stats, title),
+        outlook=hiring_outlook(stats.demand),
+        run_notes=RunNotes(
+            questions_and_answers=[{"question": qa.question, "answer": qa.answer} for qa in state.get("clarifications") or []],
+            search_queries=search_queries(state),
+            postings_fetched_unique=stats.demand.n_fetched_unique,
+            postings_title_match=stats.demand.n_title_match,
+            postings_analysed=stats.demand.n_analysed,
+            postings_relevant=stats.demand.n_relevant,
+            batches=state.get("batches_total", 0),
+            failed_batches=stats.failed_batches,
+            broaden_retries=state.get("broaden_retries", 0),
+            assumptions=list(dict.fromkeys(state.get("assumptions") or [])),
+            limitations=limitations,
+            errors=list(dict.fromkeys(state.get("errors") or [])),
+            model=s.llm_model,
+            generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        ),
+    )
+    return {"brief": brief, "brief_markdown": render_markdown(brief), "notes": notes}
+
+
+def _narrative_input(role: str, location: str, insights: list[Insight], titles: list[str]) -> str:
+    lines = [f"Role: {role}", f"Location: {location}", f"Candidate titles: {titles}", "", "Insights:"]
+    for i in insights:
+        lines.append(f"- id={i.id} confidence={i.confidence} n={i.n_postings}\n  draft: {i.statement}\n  facts: {i.facts}")
+    return "\n".join(lines)

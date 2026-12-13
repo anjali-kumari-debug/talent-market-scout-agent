@@ -1,0 +1,190 @@
+"""Schemas for analysis and the final market brief.
+
+Who fills what:
+- LLM:  PostingFacts / BatchExtraction (per-posting reading), BriefNarrative (wording).
+- Code: every *Stats model, Insight numbers, confidence, outlook, run notes.
+So every number in MarketBrief comes from code, computed from real postings.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator
+
+Confidence = Literal["High", "Medium", "Low"]
+OutlookRating = Literal["Favourable", "Competitive", "Hard to fill"]
+
+
+# ---------- LLM extraction (one batch of postings at a time) ----------
+
+class PostingFacts(BaseModel):
+    """What the LLM reads out of ONE posting. No numbers are computed here."""
+
+    posting_id: str = Field(description="The id exactly as given in the input.")
+    is_relevant: bool = Field(description="True if this posting is genuinely for the target role.")
+    relevance_reason: str = Field(description="A few words on why it is or is not relevant.")
+    skills: list[str] = Field(
+        description="Concrete skills/tools/certifications the posting asks for, canonical names "
+                    "(e.g. 'PostgreSQL' not 'Postgres', 'JavaScript' not 'JS'). Empty if none stated."
+    )
+    seniority: Literal["intern", "junior", "mid", "senior", "lead", "unknown"]
+    work_mode: Literal["remote", "hybrid", "onsite", "unknown"]
+    pay_period_hint: Literal["hour", "day", "month", "year", "unknown"] = Field(
+        description="Pay period if the text states one (e.g. 'per hour', 'p.a.'), else unknown."
+    )
+
+
+class BatchExtraction(BaseModel):
+    items: list[PostingFacts]
+
+
+# ---------- Deterministic statistics ----------
+
+class SalaryStats(BaseModel):
+    currency: str
+    period: Literal["annual"] = "annual"
+    n_disclosed: int                 # postings with employer-stated pay (not predicted)
+    n_relevant: int
+    disclosure_rate: float           # n_disclosed / n_relevant
+    n_predicted_excluded: int        # Adzuna-estimated salaries we ignored
+    n_converted_hourly: int = 0
+    n_converted_daily: int = 0
+    n_converted_monthly: int = 0
+    n_outliers_removed: int = 0
+    p25: Optional[float] = None
+    median: Optional[float] = None
+    p75: Optional[float] = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+    evidence_ids: list[str] = []
+    note: Optional[str] = None
+
+
+class EmployerCount(BaseModel):
+    name: str
+    n_postings: int
+    share: float
+
+
+class DemandStats(BaseModel):
+    n_fetched_unique: int            # unique postings after dedupe
+    n_title_match: int               # stage-1 relevant
+    n_analysed: int                  # sent to the LLM
+    n_relevant: int                  # stage-2 relevant: the base for every stat
+    total_available: Optional[int] = None  # Adzuna's own count for the main query
+    posted_last_7_days: int = 0
+    posted_8_to_30_days: int = 0
+    posted_over_30_days: int = 0
+    median_age_days: Optional[float] = None
+    distinct_employers: int = 0
+    top_employers: list[EmployerCount] = []
+    top5_employer_share: float = 0.0
+    work_mode_mix: dict[str, int] = {}
+    seniority_mix: dict[str, int] = {}
+
+
+class SkillStat(BaseModel):
+    skill: str
+    n_postings: int
+    share: float                     # n_postings / n_relevant
+    evidence_ids: list[str] = []
+
+
+class MarketStats(BaseModel):
+    demand: DemandStats
+    salary: SalaryStats
+    skills: list[SkillStat]
+    location_widened: bool = False   # the broaden loop widened the location
+    failed_batches: int = 0
+
+
+# ---------- The brief ----------
+
+class Insight(BaseModel):
+    id: str
+    dimension: Literal["demand", "compensation", "skills"]
+    statement: str
+    n_postings: int = Field(description="Number of postings behind this insight.")
+    confidence: Confidence
+    confidence_reason: str
+    evidence_posting_ids: list[str] = []
+    facts: dict[str, float | int | str] = Field(
+        default_factory=dict, description="The exact numbers the statement may use."
+    )
+
+
+class SalaryBand(BaseModel):
+    low: float
+    high: float
+    currency: str
+    period: Literal["annual"] = "annual"
+    basis: str
+
+
+class Recommendations(BaseModel):
+    job_title: str
+    salary_band: Optional[SalaryBand] = None
+    salary_band_note: Optional[str] = None
+    top_skills: list[str]
+
+
+class HiringOutlook(BaseModel):
+    rating: OutlookRating
+    reason: str
+    signals: list[str]
+    score: int
+
+
+class RunNotes(BaseModel):
+    questions_and_answers: list[dict[str, str]]
+    search_queries: list[str]
+    postings_fetched_unique: int
+    postings_title_match: int
+    postings_analysed: int
+    postings_relevant: int
+    batches: int
+    failed_batches: int
+    broaden_retries: int
+    assumptions: list[str]
+    limitations: list[str]
+    errors: list[str]
+    model: str
+    generated_at: str
+
+
+class MarketBrief(BaseModel):
+    role: str
+    location: str
+    summary: str
+    insights: list[Insight]
+    recommendations: Recommendations
+    outlook: HiringOutlook
+    run_notes: RunNotes
+
+    @field_validator("summary")
+    @classmethod
+    def two_to_three_sentences(cls, v: str) -> str:
+        n = count_sentences(v)
+        if not 2 <= n <= 3:
+            raise ValueError(f"summary must be 2-3 sentences, got {n}")
+        return v
+
+
+def count_sentences(text: str) -> int:
+    # Split on . ! ? followed by space/end, ignoring decimals like "8.5".
+    return len([s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text.strip()) if s])
+
+
+# ---------- LLM wording for the brief ----------
+
+class InsightWording(BaseModel):
+    insight_id: str
+    statement: str = Field(description="One sentence. Use only numbers from this insight's facts.")
+
+
+class BriefNarrative(BaseModel):
+    summary: str = Field(description="2-3 sentences on this role's market in this location.")
+    insights: list[InsightWording]
+    recommended_title: str = Field(description="One of the candidate titles provided.")

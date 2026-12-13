@@ -5,8 +5,8 @@ Design choices worth explaining:
 1. `response_format="content_and_artifact"`: the tool returns two things.
    - content: a short text summary. This is all the LLM sees, so 200 postings
      don't flood its context window.
-   - artifact: the full list of postings. LangGraph stores it on the
-     ToolMessage, and our own code (collect_postings) reads it from there.
+   - artifact: {"postings": [...], "total_available": N}. LangGraph stores it
+     on the ToolMessage, and our own code (collect_postings) reads it there.
 
 2. Failures never raise out of the tool. Rate limits (429), server errors (5xx)
    and timeouts are retried with exponential backoff; if they still fail, the
@@ -29,8 +29,9 @@ BASE_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 MAX_HTTP_ATTEMPTS = 3
 
-# Tests replace this with a client that uses a fake transport.
+# Tests replace these: a client with a fake transport, and a no-wait sleep.
 _http_client: Optional[httpx.Client] = None
+_sleep = time.sleep
 
 
 def _client() -> httpx.Client:
@@ -64,10 +65,10 @@ def _get_page(country: str, page: int, params: dict[str, Any]) -> dict[str, Any]
             last_problem = f"HTTP {resp.status_code}"
             retry_after = resp.headers.get("Retry-After")
             if retry_after and retry_after.isdigit():
-                time.sleep(min(int(retry_after), 10))
+                _sleep(min(int(retry_after), 10))
                 continue
         if attempt < MAX_HTTP_ATTEMPTS - 1:
-            time.sleep(2**attempt)  # 1s, 2s
+            _sleep(2**attempt)  # 1s, 2s
     raise JobsApiError(f"gave up after {MAX_HTTP_ATTEMPTS} attempts ({last_problem})")
 
 
@@ -132,8 +133,12 @@ def fetch_postings(what: str, where: str, country: str, max_days_old: int, pages
     return postings, total, errors
 
 
+def _artifact(postings: list[Posting], total: int) -> dict:
+    return {"postings": [p.model_dump() for p in postings], "total_available": total}
+
+
 @tool(response_format="content_and_artifact", parse_docstring=True)
-def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pages: int = 1) -> tuple[str, list[dict]]:
+def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pages: int = 1) -> tuple[str, dict]:
     """Search live job postings on Adzuna.
 
     Args:
@@ -146,9 +151,9 @@ def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pag
     s = get_settings()
     country = country.lower().strip()
     if country not in SUPPORTED_COUNTRIES:
-        return f"ERROR: country '{country}' is not supported. Supported: {', '.join(sorted(SUPPORTED_COUNTRIES))}.", []
+        return f"ERROR: country '{country}' is not supported. Supported: {', '.join(sorted(SUPPORTED_COUNTRIES))}.", _artifact([], 0)
     if not (s.adzuna_app_id and s.adzuna_app_key):
-        return "ERROR: Adzuna credentials are missing (set ADZUNA_APP_ID and ADZUNA_APP_KEY).", []
+        return "ERROR: Adzuna credentials are missing (set ADZUNA_APP_ID and ADZUNA_APP_KEY).", _artifact([], 0)
 
     pages = max(1, min(int(pages), s.max_pages_per_call))
     max_days_old = max(1, min(int(max_days_old), 90))
@@ -161,4 +166,4 @@ def search_jobs(what: str, where: str, country: str, max_days_old: int = 30, pag
     )
     if errors:
         summary = "ERROR (partial results kept): " + "; ".join(errors) + " " + summary
-    return summary, [p.model_dump() for p in postings]
+    return summary, _artifact(postings, total)

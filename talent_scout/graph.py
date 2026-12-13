@@ -6,9 +6,13 @@ Read this file top to bottom to see the whole agent.
 from __future__ import annotations
 
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from pydantic import BaseModel
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
 
+from talent_scout.nodes.analyse import analyse_batch, compute_stats, fan_out_batches, prepare_batches
+from talent_scout.nodes.brief import write_brief
 from talent_scout.nodes.clarify import ask_user, assess_clarity, intake, route_after_clarity
 from talent_scout.nodes.search import (
     TOOLS,
@@ -20,7 +24,24 @@ from talent_scout.nodes.search import (
     route_after_tools,
     route_enough_postings,
 )
-from talent_scout.state import AgentState
+from talent_scout.schemas import brief as brief_schemas
+from talent_scout import state as state_models
+from talent_scout.state import AgentState, BatchInput
+
+
+def _checkpoint_types() -> list[tuple[str, str]]:
+    """Our Pydantic models that live in state. The checkpointer may only rebuild
+    types on this allowlist when it loads a saved (e.g. paused) run."""
+    types = []
+    for module in (state_models, brief_schemas):
+        for name, obj in vars(module).items():
+            if isinstance(obj, type) and issubclass(obj, BaseModel) and obj.__module__ == module.__name__:
+                types.append((module.__name__, name))
+    return types
+
+
+def make_checkpointer() -> InMemorySaver:
+    return InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=_checkpoint_types()))
 
 
 def build_graph(checkpointer=None):
@@ -38,6 +59,12 @@ def build_graph(checkpointer=None):
     g.add_node("collect_postings", collect_postings)
     g.add_node("broaden", broaden)
 
+    # Step 4: analysis (parallel batches) and Step 5: the brief
+    g.add_node("prepare_batches", prepare_batches)
+    g.add_node("analyse_batch", analyse_batch, input_schema=BatchInput)  # receives one Send payload
+    g.add_node("compute_stats", compute_stats)                           # deterministic numbers
+    g.add_node("write_brief", write_brief)
+
     g.add_edge(START, "intake")
     g.add_edge("intake", "assess_clarity")
 
@@ -50,10 +77,15 @@ def build_graph(checkpointer=None):
     g.add_conditional_edges("tools", route_after_tools, ["fetch_agent", "collect_postings"])
 
     # Decision 2: enough postings? -> continue, or broaden and fetch again (max 2).
-    # Day 1: "enough" ends the run. Day 2 will route it to the analysis step.
-    g.add_conditional_edges("collect_postings", route_enough_postings, {"enough": END, "broaden": "broaden"})
+    g.add_conditional_edges("collect_postings", route_enough_postings, {"enough": "prepare_batches", "broaden": "broaden"})
     g.add_edge("broaden", "fetch_agent")
+
+    # Map-reduce: one Send per batch (run in parallel), or skip if nothing to analyse.
+    g.add_conditional_edges("prepare_batches", fan_out_batches, ["analyse_batch", "compute_stats"])
+    g.add_edge("analyse_batch", "compute_stats")  # waits for ALL batches, then runs once
+    g.add_edge("compute_stats", "write_brief")
+    g.add_edge("write_brief", END)
 
     # The checkpointer saves state after every node, keyed by thread_id.
     # That is what lets a run paused by interrupt() resume on the same thread.
-    return g.compile(checkpointer=checkpointer or InMemorySaver())
+    return g.compile(checkpointer=checkpointer or make_checkpointer())

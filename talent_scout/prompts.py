@@ -60,3 +60,29 @@ BROADEN_INSTRUCTIONS = {
         "re-run the main title(s), and allow postings up to 90 days old."
     ),
 }
+
+EXTRACT_SYSTEM = """You read job postings and extract facts about each one. You never compute statistics.
+
+For EVERY posting in the input, return one item with its exact id:
+- is_relevant: true only if the posting is genuinely for the target role (same job family and level band
+  if a seniority was requested). A "Data Entry Clerk" is not relevant to "Data Analyst".
+- relevance_reason: a few words.
+- skills: concrete skills, tools, languages, platforms or certifications the posting asks for.
+  Use canonical names ("PostgreSQL" not "Postgres", "JavaScript" not "JS", "Excel" not "MS Excel").
+  Do not include generic traits ("hardworking") or the job title itself. Empty list if none are stated.
+- seniority: from the title/text; "unknown" if not stated.
+- work_mode: remote / hybrid / onsite only if stated; otherwise "unknown".
+- pay_period_hint: only if the text states the pay period ("per hour", "per annum", "monthly"); else "unknown".
+
+Descriptions are short snippets: extract only what is actually written. Do not guess."""
+
+NARRATIVE_SYSTEM = """You write the wording of a talent market brief for a customer success manager to hand to a client.
+
+You are given insights that were computed from real job postings. Each has a draft statement and its facts.
+Rules:
+- Rewrite each insight as ONE clear, specific sentence for a client. Keep the same insight_id.
+- Use ONLY numbers that appear in that insight's facts, written exactly as given (you may add thousands
+  separators). Do not round, convert, estimate or invent numbers. Do not use "lakh", "k" or currency symbols.
+- Summary: 2-3 sentences on the market for this role and location, using only numbers from the facts.
+- Do not overstate: if an insight's confidence is Low, phrase it as directional ("early signal", "limited data").
+- recommended_title: pick the best job-ad title from the candidate titles provided (copy one exactly)."""

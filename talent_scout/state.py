@@ -17,6 +17,8 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
+from talent_scout.schemas.brief import MarketBrief, MarketStats, PostingFacts
+
 
 # ---------- Filled in by the LLM ----------
 
@@ -80,6 +82,7 @@ class Posting(BaseModel):
     category: Optional[str] = None
     redirect_url: Optional[str] = None
     source_query: str = ""  # which search produced it (traceability)
+    title_match: bool = False  # stage-1 relevance (set by collect_postings)
 
 
 # ---------- The graph state ----------
@@ -105,10 +108,29 @@ class AgentState(TypedDict, total=False):
     search_plan: SearchPlan
     messages: Annotated[list[AnyMessage], add_messages]  # fetch agent's tool-calling conversation
     tool_rounds: int                      # model->tool cycles in the current fetch attempt
-    postings: list[Posting]               # unique postings collected so far
+    postings: list[Posting]               # unique postings collected so far (title_match flag set)
+    total_available: int                  # Adzuna's own count for the biggest query (demand signal)
     broaden_retries: int                  # times we broadened (spec: max 2)
+
+    # Step 4: analysis (parallel batches via Send)
+    batches_total: int                    # how many batches were sent to the LLM
+    extractions: Annotated[list[PostingFacts], operator.add]  # merged from all parallel batches
+    failed_batches: Annotated[list[int], operator.add]        # batch ids that failed after retries
+    stats: MarketStats                    # every number in the brief, computed by code
+
+    # Step 5: output
+    brief: MarketBrief
+    brief_markdown: str
 
     # Bookkeeping that ends up in the brief's run notes
     assumptions: Annotated[list[str], operator.add]
     notes: Annotated[list[str], operator.add]
     errors: Annotated[list[str], operator.add]
+
+
+class BatchInput(TypedDict):
+    """What each parallel analyse_batch call receives through Send (not the full state)."""
+
+    batch_id: int
+    postings: list[Posting]
+    role_context: str

@@ -18,8 +18,9 @@ from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
+from talent_scout.analytics.relevance import title_matches
 from talent_scout.config import SUPPORTED_COUNTRIES, get_settings
-from talent_scout.llm import ask_structured, get_llm
+from talent_scout.llm import ask_structured, get_tool_llm
 from talent_scout.prompts import BROADEN_INSTRUCTIONS, FETCH_SYSTEM, PLAN_SYSTEM
 from talent_scout.state import AgentState, Posting, SearchPlan
 from talent_scout.tools.adzuna import search_jobs
@@ -67,7 +68,7 @@ def plan_search(state: AgentState) -> dict[str, Any]:
 
 def fetch_agent(state: AgentState) -> dict[str, Any]:
     """The model reads the plan (and any broaden instruction) and emits tool calls."""
-    llm = get_llm().bind_tools(TOOLS)
+    llm = get_tool_llm(TOOLS)
     response = llm.invoke([SystemMessage(FETCH_SYSTEM), *state["messages"]])
     update: dict[str, Any] = {"messages": [response]}
     if response.tool_calls:
@@ -126,34 +127,46 @@ def collect_postings(state: AgentState) -> dict[str, Any]:
     """
     raw: list[Posting] = []
     tool_errors: list[str] = []
+    total_available = 0
     for m in state["messages"]:
         if isinstance(m, ToolMessage):
-            if isinstance(m.artifact, list):
-                raw.extend(Posting(**d) for d in m.artifact)
+            if isinstance(m.artifact, dict):
+                raw.extend(Posting(**d) for d in m.artifact.get("postings", []))
+                # Adzuna's own count for a query; the largest is our best demand signal.
+                total_available = max(total_available, int(m.artifact.get("total_available") or 0))
             if str(m.content).startswith("ERROR"):
                 tool_errors.append(str(m.content))
 
     postings = dedupe_postings(raw)
+    # Stage-1 relevance: flag postings whose title fits the plan's titles.
+    variants = list(state["search_plan"].title_variants)
+    if state["request"].role:
+        variants.append(state["request"].role)
+    postings = [p.model_copy(update={"title_match": title_matches(p.title, variants)}) for p in postings]
+    n_match = sum(p.title_match for p in postings)
     already = set(state.get("errors") or [])
     s = get_settings()
     retries = state.get("broaden_retries", 0)
-    notes = [f"Fetch attempt {retries + 1}: {len(raw)} postings fetched, {len(postings)} unique after dedupe."]
-    if len(postings) < s.min_postings and retries >= s.max_broaden_retries:
+    notes = [f"Fetch attempt {retries + 1}: {len(raw)} postings fetched, {len(postings)} unique after dedupe, "
+             f"{n_match} with a matching title."]
+    if n_match < s.min_postings and retries >= s.max_broaden_retries:
         notes.append(
-            f"Only {len(postings)} unique postings after {retries} broadened searches "
+            f"Only {n_match} relevant postings after {retries} broadened searches "
             f"(target minimum {s.min_postings}); findings are based on limited data."
         )
     return {
         "postings": postings,
+        "total_available": total_available,
         "errors": [e for e in dict.fromkeys(tool_errors) if e not in already],
         "notes": notes,
     }
 
 
 def route_enough_postings(state: AgentState) -> Literal["enough", "broaden"]:
-    """Conditional edge for decision 2: enough postings, or broaden and fetch again?"""
+    """Conditional edge for decision 2: enough RELEVANT postings, or broaden and fetch again?"""
     s = get_settings()
-    if len(state.get("postings") or []) >= s.min_postings:
+    relevant = sum(p.title_match for p in state.get("postings") or [])
+    if relevant >= s.min_postings:
         return "enough"
     if state.get("broaden_retries", 0) >= s.max_broaden_retries:
         return "enough"  # retries used up: continue with what we have (noted in collect_postings)
@@ -168,7 +181,7 @@ def broaden(state: AgentState) -> dict[str, Any]:
     attempt = state.get("broaden_retries", 0) + 1
     template = BROADEN_INSTRUCTIONS.get(attempt, BROADEN_INSTRUCTIONS[max(BROADEN_INSTRUCTIONS)])
     instruction = template.format(
-        found=len(state.get("postings") or []), needed=get_settings().min_postings
+        found=sum(p.title_match for p in state.get("postings") or []), needed=get_settings().min_postings
     )
     return {
         "broaden_retries": attempt,

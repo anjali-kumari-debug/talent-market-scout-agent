@@ -96,7 +96,8 @@ class MarketStats(BaseModel):
     demand: DemandStats
     salary: SalaryStats
     skills: list[SkillStat]
-    location_widened: bool = False   # the broaden loop widened the location
+    location_widened: bool = False   # a search used a wider location than planned
+    n_with_facts: int = 0            # relevant postings the LLM analysed (skills denominator)
     failed_batches: int = 0
 
 

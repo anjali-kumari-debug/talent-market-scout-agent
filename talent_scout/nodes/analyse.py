@@ -120,16 +120,17 @@ def analyse_batch(inp: BatchInput) -> dict[str, Any]:
 # ---------- deterministic statistics ----------
 
 def relevant_postings(state: AgentState) -> list[Posting]:
-    """Stage-2 relevant postings: those the LLM marked relevant.
+    """Postings that count as relevant for the brief.
 
-    If no facts exist at all (every batch failed), fall back to the stage-1
-    title rule so the brief still has something to report.
+    - With LLM facts: relevant if the LLM said so (stage 2).
+    - Without facts (its batch failed, or the model skipped it): fall back to
+      the stage-1 title rule, so a failed batch doesn't make postings vanish
+      from demand and pay counts. They have no skills/work-mode facts, so the
+      skill shares use only postings that have facts (see compute_stats).
     """
     analysed, _ = select_for_analysis(state)
     facts = {f.posting_id: f for f in state.get("extractions") or []}
-    if not facts:
-        return analysed
-    return [p for p in analysed if p.id in facts and facts[p.id].is_relevant]
+    return [p for p in analysed if (facts[p.id].is_relevant if p.id in facts else p.title_match)]
 
 
 def compute_stats(state: AgentState) -> dict[str, Any]:
@@ -138,8 +139,14 @@ def compute_stats(state: AgentState) -> dict[str, Any]:
     facts = {f.posting_id: f for f in state.get("extractions") or []}
     relevant = relevant_postings(state)
     assumptions: list[str] = []
+    warnings: list[str] = []
     if not facts and analysed:
         assumptions.append("LLM analysis was unavailable; relevance is based on job titles only and skills are missing.")
+    no_facts = [p for p in relevant if p.id not in facts]
+    if facts and no_facts:
+        warnings.append(f"{len(no_facts)} of {len(relevant)} relevant postings were not analysed by the LLM "
+                        f"(failed or incomplete batch); they count by job title only and are excluded from skill shares.")
+    with_facts = len(relevant) - len(no_facts)
 
     plan = state["search_plan"]
     currency = COUNTRY_CURRENCY.get(plan.country_code, "USD")
@@ -154,7 +161,10 @@ def compute_stats(state: AgentState) -> dict[str, Any]:
             total_available=state.get("total_available") or None,
         ),
         salary=salary_stats(relevant, facts, currency),
-        skills=aggregate_skills(list(facts.values()), len(relevant)),
+        # Share denominator = relevant postings the LLM actually read, so a
+        # failed batch doesn't make skills look rarer than they are.
+        skills=aggregate_skills(list(facts.values()), with_facts),
+        n_with_facts=with_facts,
         # The second broaden attempt widens the location (see prompts.BROADEN_INSTRUCTIONS).
         location_widened=bool(state.get("location_widened")),
         failed_batches=len(state.get("failed_batches") or []),
@@ -164,4 +174,4 @@ def compute_stats(state: AgentState) -> dict[str, Any]:
             f"Converted to annual pay: {stats.salary.n_converted_hourly} hourly (x2080 h), "
             f"{stats.salary.n_converted_daily} daily (x260), {stats.salary.n_converted_monthly} monthly (x12) postings."
         )
-    return {"stats": stats, "assumptions": assumptions}
+    return {"stats": stats, "assumptions": assumptions, "warnings": warnings}

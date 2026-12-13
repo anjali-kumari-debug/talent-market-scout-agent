@@ -111,8 +111,16 @@ def test_failed_batch_is_recorded_and_run_continues(graph, llm):
     result = graph.invoke({"raw_request": "Data Analyst, Bangalore"}, cfg())
     assert result["failed_batches"] == [0]
     assert result["brief"].run_notes.failed_batches == 1
-    assert result["stats"].demand.n_relevant == 60   # 100 minus the failed batch of 40
+    stats = result["stats"]
+    # The failed batch's 40 postings still count (by title) for demand and pay...
+    assert stats.demand.n_relevant == 100
+    assert stats.salary.n_relevant == 100
+    # ...but only the 60 the LLM read are the base for skill shares.
+    assert stats.n_with_facts == 60
+    assert {s.skill: s.share for s in stats.skills}["SQL"] == 1.0   # 60 of 60, not 60 of 100
+    assert any("40 of 100 relevant postings were not analysed" in w for w in result["brief"].run_notes.warnings)
     assert any("batch 0 failed" in e.lower() for e in result["brief"].run_notes.errors)
+    assert result["brief"].insights[0].confidence != "High"   # failed batch lowers confidence
 
 
 def test_api_outage_still_returns_valid_brief(graph, fake_adzuna):

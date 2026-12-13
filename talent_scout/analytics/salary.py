@@ -40,15 +40,30 @@ def point_value(p: Posting) -> Optional[float]:
     return sum(values) / len(values)
 
 
-def infer_period(value: float, currency: str, hint: str = "unknown") -> str:
-    if hint in {"hour", "day", "month", "year"}:
-        return hint
+def _period_by_magnitude(value: float, currency: str) -> str:
     hourly_max, monthly_max = PERIOD_THRESHOLDS.get(currency, DEFAULT_THRESHOLDS)
     if value < hourly_max:
         return "hour"
     if value < monthly_max:
         return "month"
     return "year"
+
+
+# A hint is rejected when the number's size makes it impossible:
+# an annual-sized figure can't be hourly/daily, an hourly-sized one can't be monthly/annual.
+_IMPOSSIBLE = {"year": {"hour", "day"}, "hour": {"month", "year"}}
+
+
+def infer_period(value: float, currency: str, hint: str = "unknown") -> str:
+    """Pay period: the LLM's text hint if plausible, else the magnitude rule.
+
+    The hint comes from untrusted posting text read by an LLM, so it is
+    checked: "per hour" on 900,000 INR would otherwise become 1.87 billion a year.
+    """
+    by_size = _period_by_magnitude(value, currency)
+    if hint in {"hour", "day", "month", "year"} and hint not in _IMPOSSIBLE.get(by_size, set()):
+        return hint
+    return by_size
 
 
 def to_annual(value: float, period: str) -> float:

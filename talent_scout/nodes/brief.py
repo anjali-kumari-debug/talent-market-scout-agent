@@ -115,7 +115,7 @@ def build_insights(stats: MarketStats, relevant: list[Posting]) -> list[Insight]
         listed = ", ".join(f"{s.skill} ({_pct(s.share)}%)" for s in top)
         add("skills_top", "skills",
             f"The most requested skills are {listed} of relevant postings.",
-            n, coverage, top[0].evidence_ids,
+            stats.n_with_facts or n, coverage, top[0].evidence_ids,
             {f"skill_{i + 1}_pct": _pct(s.share) for i, s in enumerate(top)}
             | {f"skill_{i + 1}_postings": s.n_postings for i, s in enumerate(top)})
 

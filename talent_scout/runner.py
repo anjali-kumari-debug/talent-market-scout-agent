@@ -9,6 +9,7 @@ graph) stores state per thread, so:
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,6 +20,7 @@ from langgraph.types import Command
 from talent_scout.config import get_settings
 from talent_scout.graph import build_graph
 from talent_scout.schemas.brief import MarketBrief
+from talent_scout.state import Preferences
 
 ProgressFn = Callable[[str, list[str]], None]  # (node name, notes from that node)
 
@@ -26,7 +28,7 @@ ProgressFn = Callable[[str, list[str]], None]  # (node name, notes from that nod
 @dataclass
 class RunResult:
     thread_id: str
-    status: Literal["needs_input", "done"]
+    status: Literal["needs_input", "done", "interrupted", "lost"]
     questions: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     round: int = 0          # which clarification round this pause is (1-based)
@@ -40,13 +42,58 @@ class NotPausedError(ValueError):
     """resume() was called for a thread that is not waiting for answers."""
 
 
+class RunBusyError(RuntimeError):
+    """This thread is already executing (e.g. a double click or a UI rerun)."""
+
+
 class Runner:
     def __init__(self, graph=None):
         self.graph = graph or build_graph()
+        self._lock = threading.Lock()
+        self._busy: set[str] = set()   # thread ids executing right now
 
-    def start(self, request: str, on_progress: Optional[ProgressFn] = None) -> RunResult:
-        thread_id = str(uuid.uuid4())
-        return self._drive({"raw_request": request}, thread_id, on_progress)
+    def start(self, request: str, on_progress: Optional[ProgressFn] = None, *,
+              thread_id: Optional[str] = None, preferences: Optional[Preferences] = None) -> RunResult:
+        """Start a run. With a caller-chosen thread_id this is idempotent: a thread
+        that already has checkpoints is never started a second time (no duplicate
+        searches if the UI submits twice); its current status is returned instead."""
+        thread_id = thread_id or str(uuid.uuid4())
+        if self.graph.get_state(self._config(thread_id)).values:
+            return self.status(thread_id)
+        payload: dict[str, Any] = {"raw_request": request}
+        if preferences and preferences.model_dump(exclude_none=True):
+            payload["preferences"] = preferences
+        return self._drive(payload, thread_id, on_progress)
+
+    def status(self, thread_id: str) -> RunResult:
+        """Rebuild a RunResult from the checkpointer alone (used after a UI rerun)."""
+        snap = self.graph.get_state(self._config(thread_id))
+        if snap.interrupts:
+            return self._paused(thread_id, snap.interrupts[0].value)
+        if not snap.values:  # unknown thread, e.g. the server restarted and in-memory checkpoints are gone
+            return RunResult(thread_id, "lost")
+        if getattr(snap, "next", ()):  # stopped between nodes (e.g. the page was refreshed mid-run)
+            return RunResult(thread_id, "interrupted", state=snap.values)
+        v = snap.values
+        return RunResult(thread_id, "done", brief=v.get("brief"), markdown=v.get("brief_markdown"), state=v)
+
+    def continue_run(self, thread_id: str, on_progress: Optional[ProgressFn] = None) -> RunResult:
+        """Finish a run that stopped between nodes. stream(None) restarts from the last
+        checkpoint, so nodes that already finished (including tool calls) are not re-run."""
+        if not getattr(self.graph.get_state(self._config(thread_id)), "next", ()):
+            return self.status(thread_id)
+        return self._drive(None, thread_id, on_progress)
+
+    def _config(self, thread_id: str) -> dict[str, Any]:
+        return {"configurable": {"thread_id": thread_id},
+                # Bounded parallelism: at most N analysis batches call the LLM at the same time.
+                "max_concurrency": get_settings().llm_max_concurrency}
+
+    def _paused(self, thread_id: str, value: dict[str, Any]) -> RunResult:
+        return RunResult(thread_id, "needs_input", questions=value["questions"],
+                         reasons=value.get("reasons", []),
+                         round=value.get("round", 0), max_rounds=value.get("max_rounds", 0),
+                         state=self.graph.get_state(self._config(thread_id)).values)
 
     def pending(self, thread_id: str) -> Optional[dict[str, Any]]:
         """The open clarification request for this thread, or None.
@@ -65,23 +112,24 @@ class Runner:
         return self._drive(Command(resume=answers), thread_id, on_progress)
 
     def _drive(self, payload: Any, thread_id: str, on_progress: Optional[ProgressFn]) -> RunResult:
-        config = {"configurable": {"thread_id": thread_id},
-                  # Bounded parallelism: at most N analysis batches call the LLM at the same time.
-                  "max_concurrency": get_settings().llm_max_concurrency}
-        for chunk in self.graph.stream(payload, config, stream_mode="updates"):
-            for node, update in chunk.items():
-                if node == "__interrupt__":
-                    value = update[0].value
-                    return RunResult(thread_id, "needs_input", questions=value["questions"],
-                                     reasons=value.get("reasons", []),
-                                     round=value.get("round", 0), max_rounds=value.get("max_rounds", 0),
-                                     state=self.graph.get_state(config).values)
-                if on_progress:
-                    upd = update if isinstance(update, dict) else {}
-                    notes = upd.get("notes", []) + [f"Warning: {w}" for w in upd.get("warnings", [])]
-                    on_progress(node, notes)
-        state = self.graph.get_state(config).values
-        return RunResult(thread_id, "done", brief=state.get("brief"), markdown=state.get("brief_markdown"), state=state)
+        with self._lock:
+            if thread_id in self._busy:
+                raise RunBusyError(f"Run {thread_id} is already executing.")
+            self._busy.add(thread_id)
+        try:
+            config = self._config(thread_id)
+            for chunk in self.graph.stream(payload, config, stream_mode="updates"):
+                for node, update in chunk.items():
+                    if node == "__interrupt__":
+                        return self._paused(thread_id, update[0].value)
+                    if on_progress:
+                        upd = update if isinstance(update, dict) else {}
+                        notes = upd.get("notes", []) + [f"Warning: {w}" for w in upd.get("warnings", [])]
+                        on_progress(node, notes)
+            return self.status(thread_id)
+        finally:
+            with self._lock:
+                self._busy.discard(thread_id)
 
 
 def save_run(result: RunResult, folder: str | Path, request: str) -> Path:

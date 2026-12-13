@@ -53,6 +53,9 @@ def intake(state: AgentState) -> dict[str, Any]:
     )
     if req.country_code:
         req = req.model_copy(update={"country_code": req.country_code.lower().strip()})
+    prefs = state.get("preferences")
+    if prefs:  # explicit form choices win over what the LLM read from the text
+        req = req.model_copy(update=prefs.model_dump(exclude_none=True))
     return {"request": req}
 
 

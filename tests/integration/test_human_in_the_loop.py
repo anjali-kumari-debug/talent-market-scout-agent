@@ -164,6 +164,8 @@ def test_ui_stale_run_shows_message_instead_of_crashing(llm, monkeypatch):
     at.text_input[0].input("Engineer, Texas")
     at.button[0].click().run()
     # Simulate a server restart: the in-memory checkpoint for this thread is gone.
+    # Phase 8: the UI keeps the thread id in session_state and re-reads it from the checkpointer.
+    at.session_state.thread_id = "lost-thread"
     at.session_state.result.thread_id = "lost-thread"
     at.text_input[0].input("Software")
     at.button[0].click().run()

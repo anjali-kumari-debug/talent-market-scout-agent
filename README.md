@@ -226,6 +226,18 @@ with a warning rather than converted with a guessed rate.
 - **Funnel in every brief:** fetched → duplicates → off-role → wrong seniority → judged irrelevant by the LLM.
 - **Zero postings:** provisional Low-confidence "Competitive" outlook with a caveat, no insights and no recommendations.
 
+### Web UI and execution state
+The Streamlit app (`app.py`) holds no agent logic: it calls `talent_scout/runner.py`, which drives the graph.
+- One compiled graph and `InMemorySaver` are cached per server process (`@st.cache_resource`).
+- Each browser session gets its own `thread_id` in `st.session_state`. Sessions never share runs.
+- The `thread_id` is created before a run starts and is used as an idempotency key. A thread that already
+  has checkpoints is never started again, and a per-thread lock refuses concurrent runs. Reruns or double
+  clicks therefore never repeat job searches.
+- After every rerun the screen is rebuilt from the checkpointer (`Runner.status`). A run that stopped between
+  nodes can be continued from its last checkpoint (`graph.stream(None, ...)`), without re-running finished nodes.
+- Clarification answers are sent with `Command(resume=answers)` on the same thread.
+- Optional currency, seniority and work-mode choices are typed `Preferences` in graph state; `intake` applies them.
+
 ## Known limitations
 - **Data licence and attribution.** Adzuna's terms allow personal and academic research free of charge and
   require crediting Adzuna as the source of salary and vacancy data; every brief does so. Commercial analysis

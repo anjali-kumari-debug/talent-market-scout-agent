@@ -155,6 +155,14 @@ class SearchCounts(BaseModel):
 
 # ---------- The graph state ----------
 
+class Preferences(BaseModel):
+    """Optional structured choices from the UI form. They override what intake read from the free text."""
+
+    currency: Optional[str] = Field(None, pattern=r"^[A-Z]{3}$")
+    seniority: Optional[Literal["intern", "junior", "mid", "senior", "lead"]] = None
+    work_mode: Optional[Literal["remote", "hybrid", "onsite"]] = None
+
+
 class AgentState(TypedDict, total=False):
     """Everything the graph knows. Each node reads some fields and returns updates.
 
@@ -166,6 +174,7 @@ class AgentState(TypedDict, total=False):
     # Step 1: intake
     raw_request: str                      # exactly what the user typed
     request: HiringRequest                # structured version of it
+    preferences: Preferences              # optional form choices (UI); applied by intake
 
     # Step 2: clarification (human-in-the-loop)
     clarity: ClarityAssessment            # latest verdict from assess_clarity

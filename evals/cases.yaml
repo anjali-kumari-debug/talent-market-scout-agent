@@ -1,0 +1,51 @@
+# Agent evaluation cases (live: real Adzuna + real LLM).
+# should_pause: whether the clarifying interrupt must fire.
+# answers: what a user would reply if it does (used for every round).
+# expect: extra behaviour to check for this case.
+
+- name: clear_data_analyst_bangalore
+  request: "Data Analyst, Bangalore"
+  should_pause: false
+
+- name: ambiguous_engineer_texas
+  request: "Engineer, Texas"
+  should_pause: true
+  answers: ["Software engineer", "Austin"]
+
+- name: missing_location
+  request: "Developer"
+  should_pause: true
+  answers: ["Backend Python developer", "London"]
+
+- name: clear_nurse_london
+  request: "Registered Nurse, London"
+  should_pause: false
+
+- name: niche_small_location
+  request: "Underwater welder, Shimla"
+  should_pause: false
+  expect: {broadened: true}
+
+- name: large_market
+  request: "Software Engineer, India (whole country)"
+  should_pause: false
+  expect: {min_batches: 5}
+
+- name: unsupported_country
+  request: "Barista, Lagos"
+  should_pause: true
+  answers: ["Use London instead"]
+
+- name: clear_accountant_sydney
+  request: "Accountant, Sydney"
+  should_pause: false
+
+- name: clear_data_scientist_sf
+  request: "Senior Data Scientist, San Francisco"
+  should_pause: false
+
+- name: vague_answer
+  request: "Engineer, Texas"
+  should_pause: true
+  answers: ["whatever", "anywhere"]
+  expect: {assumption_recorded: true}

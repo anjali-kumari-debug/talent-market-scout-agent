@@ -25,10 +25,20 @@ SUPPORTED_COUNTRIES: dict[str, str] = {
 }
 
 
+# Currency used by each country's postings (we report in this; no FX conversion).
+COUNTRY_CURRENCY: dict[str, str] = {
+    "at": "EUR", "au": "AUD", "be": "EUR", "br": "BRL", "ca": "CAD", "ch": "CHF",
+    "de": "EUR", "es": "EUR", "fr": "EUR", "gb": "GBP", "in": "INR", "it": "EUR",
+    "mx": "MXN", "nl": "EUR", "nz": "NZD", "pl": "PLN", "sg": "SGD", "us": "USD",
+    "za": "ZAR",
+}
+
+
 @dataclass(frozen=True)
 class Settings:
-    llm_model: str
-    llm_effort: str
+    llm_model: str          # "provider:model", e.g. "anthropic:claude-opus-5-5"
+    llm_effort: str         # Anthropic only: low | medium | high
+    llm_fallback_model: str  # optional second model used if the first fails
     adzuna_app_id: str
     adzuna_app_key: str
     # "Enough postings?" threshold. 25 is roughly the smallest sample where a
@@ -46,13 +56,19 @@ class Settings:
     results_per_page: int
     max_pages_per_call: int
     http_timeout_s: float
+    # Analysis batching. Small batches keep per-posting extraction accurate and
+    # let batches run in parallel; the cap bounds LLM cost on huge markets.
+    max_analysed: int
+    batch_max_postings: int
+    batch_token_budget: int
 
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings(
-        llm_model=os.getenv("LLM_MODEL", "claude-opus-5-5"),
+        llm_model=os.getenv("LLM_MODEL", "anthropic:claude-opus-5-5"),
         llm_effort=os.getenv("LLM_EFFORT", "low"),
+        llm_fallback_model=os.getenv("LLM_FALLBACK_MODEL", ""),
         adzuna_app_id=os.getenv("ADZUNA_APP_ID", ""),
         adzuna_app_key=os.getenv("ADZUNA_APP_KEY", ""),
         min_postings=int(os.getenv("MIN_POSTINGS", "25")),
@@ -62,4 +78,7 @@ def get_settings() -> Settings:
         results_per_page=50,
         max_pages_per_call=4,
         http_timeout_s=float(os.getenv("HTTP_TIMEOUT_S", "15")),
+        max_analysed=int(os.getenv("MAX_ANALYSED", "400")),
+        batch_max_postings=int(os.getenv("BATCH_MAX_POSTINGS", "40")),
+        batch_token_budget=int(os.getenv("BATCH_TOKEN_BUDGET", "12000")),
     )

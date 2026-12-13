@@ -51,3 +51,17 @@ def test_brief_is_produced_when_no_posting_states_pay(monkeypatch, fake_adzuna, 
     assert disclosure.facts["postings_with_pay"] == 0 and disclosure.facts["disclosure_pct"] == 0
     relevant_ids = {p.id for p in result.state["postings"]}
     assert disclosure.evidence_posting_ids and set(disclosure.evidence_posting_ids) <= relevant_ids
+
+
+def test_runner_logs_step_timings_without_request_text(monkeypatch, fake_adzuna, capsys):
+    # Hosting logs must show how long each step took, to diagnose slow deployments,
+    # and must not contain the user's request.
+    fake = FakeLLM()
+    fake.searches_per_turn = 2
+    for module in (clarify, search, analyse, brief):
+        monkeypatch.setattr(module, "ask_structured", fake.ask_structured)
+    monkeypatch.setattr(search, "get_tool_llm", fake.tool_llm)
+    Runner().start("Data Analyst, Bangalore")
+    out = capsys.readouterr().out
+    assert "] started" in out and "write_brief finished after" in out
+    assert "Bangalore" not in out

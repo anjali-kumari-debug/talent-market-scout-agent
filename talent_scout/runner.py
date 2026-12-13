@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -126,8 +127,15 @@ class Runner:
             self._busy.add(thread_id)
         try:
             config = self._config(thread_id)
+            # Step timings go to stdout (visible in hosting logs). Only node names and seconds:
+            # never the request, posting text or anything secret.
+            run_tag, last = thread_id[:8], time.monotonic()
+            print(f"[run {run_tag}] started", flush=True)
             for chunk in self.graph.stream(payload, config, stream_mode="updates"):
                 for node, update in chunk.items():
+                    now = time.monotonic()
+                    print(f"[run {run_tag}] {node} finished after {now - last:.1f}s", flush=True)
+                    last = now
                     if node == "__interrupt__":
                         return self._paused(thread_id, update[0].value)
                     if on_progress:

@@ -1,11 +1,11 @@
 # Evaluation report (offline)
 
-Generated 2026-12-13 23:09:09 IST · commit 01ac2d5 (uncommitted changes) · Python 3.13.16  
+Generated 2026-12-13 23:38:16 IST · commit 3aeb33e (uncommitted changes) · Python 3.13.16  
 Reproduce: `python -m evals.harness`
 
 ## Automated test suite (offline, by area)
 
-pytest: **293 passed, 0 failed, 0 skipped** of 293 collected (9.3s). Live tests are deselected by default.
+pytest: **295 passed, 0 failed, 0 skipped** of 295 collected (10.7s). Live tests are deselected by default.
 
 | Area | Tests | Passed | Failed |
 |---|---|---|---|
@@ -20,7 +20,7 @@ pytest: **293 passed, 0 failed, 0 skipped** of 293 collected (9.3s). Live tests 
 | 09 Evidence and numerical grounding | 46 | 46 | 0 |
 | 10 Prompt-injection resistance | 17 | 17 | 0 |
 | 11 Session isolation | 4 | 4 | 0 |
-| 12 End-to-end clear and ambiguous (UI + runner) | 14 | 14 | 0 |
+| 12 End-to-end clear and ambiguous (UI + runner) | 15 | 15 | 0 |
 
 Areas overlap: a test can belong to several. Area 13 (held-out) is live-only.
 

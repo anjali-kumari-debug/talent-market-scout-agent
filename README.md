@@ -350,7 +350,7 @@ Measured on 2026-12-13.
 
 | What | Result |
 |---|---|
-| Offline test suite (`pytest`) | **293 passed, 0 failed** (4 live tests deselected) |
+| Offline test suite (`pytest`) | **295 passed, 0 failed** (4 live tests deselected) |
 | Offline harness (`python -m evals.harness`), 12 mocked scenarios | **12/12 passed** |
 | Live smoke tests (`pytest -m live`) | **4/4 passed**: real Adzuna fields and pagination, real structured output, the real model choosing `search_jobs` with the plan's arguments |
 | Sample re-derivation (`evals.verify_sample`) on the two final samples (Sonnet) | **101/101** and **139/139** checks |
@@ -374,6 +374,10 @@ Bugs these evaluations found, all fixed with regression tests:
 - found on the Render deployment: when **no** relevant posting stated pay, the "0% state pay" finding cited no
   postings, so the evidence check stopped the whole run. It now cites sample relevant postings, and a
   regression test runs a full market with no stated pay.
+- found in the web UI: the agent ran inside the Streamlit page script, which Streamlit stops on any rerun
+  (Enter plus a click, a click during the run, a refresh, a dropped connection), so runs were silently cut off
+  and showed "Run stopped before it finished". The agent now runs in a background thread that the page
+  re-attaches to; a regression test stops the page mid-run and checks the same run still finishes.
 
 ## 16. Known limitations
 - **Postings measure demand only.** "Hard to fill" means strong, recent, multi-employer demand, not measured

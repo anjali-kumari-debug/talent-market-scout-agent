@@ -67,7 +67,7 @@ of crashing.
 - **Running out of LLM credit** turned every batch into a failure. The run still finished, with labelled
   template wording and recorded errors. The result was not a usable brief.
 - **Not measured:** real-model clarification accuracy and injection resistance across many requests. The live
-  evaluation (11 dev and 8 held-out cases) did not complete. The 293 offline tests and 12 mocked scenarios prove
+  evaluation (11 dev and 8 held-out cases) did not complete. The 295 offline tests and 12 mocked scenarios prove
   the plumbing and arithmetic, not the model's judgement.
 
 ## What's next

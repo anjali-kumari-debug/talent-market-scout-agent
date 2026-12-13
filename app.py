@@ -19,6 +19,10 @@ How execution state survives Streamlit reruns (the script re-runs on every click
   Runner.status(thread_id): needs_input / interrupted / done.
 - Answers are sent with Runner.resume(thread_id, answers), which calls
   graph.stream(Command(resume=answers)) on that same thread.
+- The agent runs in a BACKGROUND THREAD, not inside the page script. Streamlit
+  stops the page script on any rerun (a click, Enter plus a click, a refresh, a
+  brief connection drop). Before this, that silently killed the agent mid-run.
+  Now the page only watches the job and re-attaches to it after any rerun.
 """
 
 from __future__ import annotations
@@ -26,7 +30,11 @@ from __future__ import annotations
 import html
 import json
 import os
+import threading
+import time
 import uuid
+from dataclasses import dataclass, field
+from typing import Optional
 
 import streamlit as st
 
@@ -207,40 +215,93 @@ def store(result: RunResult) -> None:
     st.session_state.phase = result.status
 
 
-def execute(runner: Runner, action) -> None:
-    """Run one graph step with live status from real graph events; record errors as state."""
-    thread_id = st.session_state.thread_id
-    with st.status("Running the agent…", expanded=True) as status:
-        counts = st.empty()
+@dataclass
+class Job:
+    """One agent call (start / resume / continue) running in a background thread."""
+    steps: list[str] = field(default_factory=list)
+    counts: str = ""
+    result: Optional[RunResult] = None
+    error: str = ""            # message shown to the user ("" = no error)
+    error_kind: str = ""       # busy | not_paused | failed
+    thread: Optional[threading.Thread] = None
 
-        def on_progress(node: str, notes: list[str]) -> None:
-            st.write(f"✓ {NODE_LABELS.get(node, node)}" + (f": {notes[-1]}" if notes else ""))
-            v = runner.status(thread_id).state            # read back from the checkpointer
+    @property
+    def running(self) -> bool:
+        return self.thread is not None and self.thread.is_alive()
+
+
+@st.cache_resource
+def get_jobs() -> dict[str, Job]:
+    return {}  # thread_id -> Job; shared by the server process, keyed by private per-session ids
+
+
+def execute(runner: Runner, action) -> None:
+    """Start one agent call in a background thread, then watch it from this page."""
+    thread_id = st.session_state.thread_id
+    jobs = get_jobs()
+    if not (thread_id in jobs and jobs[thread_id].running):   # never two calls on one thread
+        job = Job()
+
+        def on_progress(node: str, notes: list[str]) -> None:   # background thread: no st.* calls here
+            job.steps.append(f"✓ {NODE_LABELS.get(node, node)}" + (f": {notes[-1]}" if notes else ""))
+            v = runner.status(thread_id).state                    # read back from the checkpointer
             log, c = v.get("search_log") or [], v.get("search_counts")
             if log:
                 line = f"Job searches run: **{len(log)}** · broadening attempts: **{v.get('broaden_retries', 0)}**"
                 if c is not None:
                     line += f" · unique postings: **{c.unique}** · matching the role: **{c.title_relevant}**"
-                counts.markdown(line)
+                job.counts = line
 
-        try:
-            result = action(on_progress)
-        except RunBusyError:
-            status.update(label="This run is already in progress", state="error")
+        def work() -> None:
+            try:
+                job.result = action(on_progress)
+            except RunBusyError:
+                job.error_kind, job.error = "busy", "This run is already in progress."
+            except NotPausedError:
+                job.error_kind = "not_paused"
+            except Exception as exc:  # noqa: BLE001 - recorded and shown to the user, never swallowed
+                job.error_kind, job.error = "failed", redact_secrets(f"{type(exc).__name__}: {exc}")
+
+        job.thread = threading.Thread(target=work, name=f"agent-{thread_id[:8]}", daemon=True)
+        jobs[thread_id] = job
+        job.thread.start()
+    watch_job(thread_id)
+
+
+def watch_job(thread_id: str) -> None:
+    """Show live progress until the background job ends, then record its outcome.
+    If this page script is stopped by a rerun, the job keeps running and the next
+    script run calls this again."""
+    jobs = get_jobs()
+    job = jobs[thread_id]
+    with st.status("Running the agent… you can keep this page open; clicks or a refresh will not stop it.",
+                   expanded=True) as status:
+        counts, steps = st.empty(), st.empty()
+        while True:
+            alive = job.running
+            if job.counts:
+                counts.markdown(job.counts)
+            steps.markdown("\n\n".join(job.steps) or "Starting…")
+            if not alive:
+                break
+            time.sleep(0.4)
+        jobs.pop(thread_id, None)
+        if job.error_kind == "busy":
+            status.update(label=job.error, state="error")
             return
-        except NotPausedError:
+        if job.error_kind == "not_paused":
             lost_run()
             status.update(label="Could not resume", state="error")
             return
-        except Exception as exc:  # noqa: BLE001 - shown to the user, never swallowed
-            st.session_state.error = redact_secrets(f"{type(exc).__name__}: {exc}")
+        if job.error_kind == "failed":
+            st.session_state.error = job.error
             st.session_state.phase = "error"
             status.update(label="The run failed", state="error")
             return
         labels = {"needs_input": "Paused: the agent has questions", "done": "Brief ready",
                   "interrupted": "Run stopped before finishing"}
-        status.update(label=labels[result.status], state="complete", expanded=False)
-    store(result)
+        status.update(label=labels[job.result.status], state="complete", expanded=False)
+    store(job.result)
 
 
 # ---------------------------------------------------------------- screens
@@ -281,9 +342,9 @@ def request_form(runner: Runner) -> None:
                             seniority=None if seniority == ANY else seniority,
                             work_mode=None if mode == ANY else mode)
         st.session_state.request_text = text.strip()
-        execute(runner, lambda cb: runner.start(text.strip(), on_progress=cb,
-                                                thread_id=st.session_state.thread_id, preferences=prefs,
-                                                approve_plan=approve))
+        tid = st.session_state.thread_id   # read here: the background thread has no session access
+        execute(runner, lambda cb: runner.start(text.strip(), on_progress=cb, thread_id=tid,
+                                                preferences=prefs, approve_plan=approve))
         st.rerun()
 
 
@@ -325,10 +386,11 @@ def plan_form(runner: Runner, result: RunResult) -> None:
 
 
 def interrupted_view(runner: Runner) -> None:
-    st.warning("The run stopped before it finished (for example, the page was refreshed). "
+    st.warning("The run stopped before it finished (for example, the server restarted). "
                "Continuing restarts from the last saved step, so finished searches are not repeated.")
     if st.button("Continue run", type="primary"):
-        execute(runner, lambda cb: runner.continue_run(st.session_state.thread_id, on_progress=cb))
+        tid = st.session_state.thread_id
+        execute(runner, lambda cb: runner.continue_run(tid, on_progress=cb))
         st.rerun()
 
 
@@ -524,6 +586,11 @@ except CapabilityError as exc:
     st.stop()
 
 runner = get_runner()
+
+# A job still running in the background (the page was rerun or refreshed mid-run): re-attach to it.
+if st.session_state.thread_id in get_jobs():
+    watch_job(st.session_state.thread_id)
+    st.rerun()
 
 # After any rerun, trust the checkpointer over the page's memory.
 if st.session_state.phase not in ("idle", "error"):

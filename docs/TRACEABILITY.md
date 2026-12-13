@@ -2,7 +2,7 @@
 
 Requirements are paraphrased from the assessment; the confidential document is not reproduced.
 Status: ✅ done and tested · 🟡 done, but a live or final artefact is still missing · ⏳ not done · ⏸ deferred.
-Last reviewed: 2026-12-13, against commit state with **293 offline tests passing** and **4/4 live smoke tests
+Last reviewed: 2026-12-13, against commit state with **295 offline tests passing** and **4/4 live smoke tests
 passing** (run earlier the same day).
 
 | # | Requirement (paraphrased) | Implementation | Evidence (tests / artefacts) | Status |

@@ -1,8 +1,8 @@
 {
   "meta": {
     "mode": "offline",
-    "generated_at": "2026-12-13 23:09:09 IST",
-    "git": "01ac2d5 (uncommitted changes)",
+    "generated_at": "2026-12-13 23:38:16 IST",
+    "git": "3aeb33e (uncommitted changes)",
     "python": "3.13.16",
     "command": "python -m evals.harness"
   },
@@ -18,12 +18,12 @@
   },
   "pytest": {
     "exit_code": 0,
-    "duration_s": 9.3,
+    "duration_s": 10.7,
     "summary": [
-      "293 passed, 4 deselected in 8.52s"
+      "295 passed, 4 deselected in 9.87s"
     ],
-    "total": 293,
-    "passed": 293,
+    "total": 295,
+    "passed": 295,
     "failed": [],
     "skipped": 0,
     "by_area": [
@@ -106,8 +106,8 @@
       },
       {
         "area": "12 End-to-end clear and ambiguous (UI + runner)",
-        "tests": 14,
-        "passed": 14,
+        "tests": 15,
+        "passed": 15,
         "failed": [],
         "skipped": 0
       }

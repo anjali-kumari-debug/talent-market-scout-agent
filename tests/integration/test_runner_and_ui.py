@@ -67,3 +67,29 @@ def test_streamlit_app_reports_missing_keys(monkeypatch):
     at = AppTest.from_file(APP, default_timeout=30)
     at.run()
     assert at.error and "ANTHROPIC_API_KEY" in at.error[0].value
+
+
+def test_agent_survives_page_script_being_stopped_mid_run(fake_llm, fake_adzuna, monkeypatch):
+    # Regression (seen locally and on Render): Streamlit stops the page script on any rerun
+    # (Enter plus a click, a click during the run, a refresh, a dropped connection). The agent
+    # used to run inside that script, so it was silently killed and left "Run stopped before it
+    # finished". It now runs in a background thread that the page re-attaches to.
+    import time as _time
+    real = fake_llm.ask_structured
+
+    def slow(schema, system, user):
+        if schema.__name__ == "BatchExtraction":
+            _time.sleep(1.0)                       # a slow analysis step, like a real LLM call
+        return real(schema, system, user)
+
+    monkeypatch.setattr(analyse, "ask_structured", slow)
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    at.text_input[0].input("Data Analyst, Bangalore")
+    with pytest.raises(RuntimeError):              # the page script is cut off while the agent works
+        at.button[0].click().run(timeout=0.3)
+    searches_before = len(fake_adzuna.calls)
+    at.run()                                       # the next page run re-attaches and waits
+    assert not at.exception
+    assert at.session_state.phase == "done"
+    assert len(fake_adzuna.calls) == searches_before   # finished the same run; no repeated searches

@@ -10,3 +10,6 @@ __pycache__/
 
 # The assessment brief must not be committed (assessment rules, page 5)
 *.pdf
+
+# Editor settings
+.vscode/

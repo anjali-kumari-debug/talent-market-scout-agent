@@ -388,7 +388,8 @@ Bugs these evaluations found, all fixed with regression tests:
   and keying memory by session or a typed name would be unsafe or useless.
 
 ## 17. Deployment
-**Not deployed yet.** The repo is ready for two hosts.
+**Deployed on Render:** https://talent-market-scout-t8fy.onrender.com (free plan; the first visit after an idle
+period takes about a minute to wake up). The repo supports two hosts.
 
 **Render** (`render.yaml` Blueprint):
 1. In Render, choose **New → Blueprint** and select this GitHub repository.

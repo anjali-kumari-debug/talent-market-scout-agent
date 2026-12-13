@@ -30,7 +30,7 @@ passing** (run earlier the same day).
 | S2 | Recommended: parallel batches with `Send`, bounded | `fan_out_batches`; `max_concurrency` from `LLM_MAX_CONCURRENCY` | peak-concurrency test | ✅ |
 | S3 | Optional plan-approval interrupt | `review_plan` + `route_after_plan`; UI form; `--approve-plan` | runner tests, UI test, harness scenario "plan edit" | ✅ |
 | S4 | Web UI | `app.py` (Streamlit): pause/resume forms, live progress, tabs, charts, downloads | `test_phase8_ui.py`, `test_runner_and_ui.py` (AppTest) | ✅ |
-| S5 | Deployment | `render.yaml` (Render Blueprint), `.streamlit/config.toml`, `secrets.toml.example`, `.python-version`, README §17 | `tests/unit/test_render_config.py`; not deployed yet | 🟡 |
+| S5 | Deployment | `render.yaml` (Render Blueprint), `.streamlit/config.toml`, `secrets.toml.example`, `.python-version`, README §17 | `tests/unit/test_render_config.py`; live at https://talent-market-scout-t8fy.onrender.com (health check ok, 2026-12-13) | ✅ |
 | S6 | Long-term preferences (Store) | Not implemented: there is no authenticated user identity to scope memory to | — | ⏸ |
 
 ## Open items

@@ -37,7 +37,8 @@ def render_markdown(b: MarketBrief) -> str:
         lines.append(f"- **Job title:** {r.job_title}")
         if r.salary_band:
             sb = r.salary_band
-            lines.append(f"- **Salary band:** {sb.low:,.0f} to {sb.high:,.0f} {sb.currency} per year ({sb.basis})")
+            lines.append(f"- **Salary band:** {sb.low:,.0f} to {sb.high:,.0f} {sb.currency} per year ({sb.basis}; "
+                         f"{sb.confidence} confidence)" + (f". ⚠️ {sb.caveat}" if sb.caveat else ""))
         else:
             lines.append(f"- **Salary band:** not recommended. {r.salary_band_note}")
         lines.append(f"- **Lead the job description with:** {', '.join(r.top_skills) or 'no skills stated often enough'}")

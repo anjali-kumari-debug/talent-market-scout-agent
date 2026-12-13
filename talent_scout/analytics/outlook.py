@@ -5,7 +5,11 @@ skills are looking for work (supply), so the outlook is a demand-side proxy.
 It never claims verified talent scarcity or a time-to-hire.
 
 Signals (points):
-  volume       relevant postings: >= 200 -> 2, 50-199 -> 1, < 50 -> 0
+  volume       ESTIMATED relevant listings in the market: >= 200 -> 2, 50-199 -> 1, < 50 -> 0
+               = Adzuna's total for the main search x our relevance rate (relevant / unique fetched).
+               Not the sample size: we only fetch ~100 postings, so the sample count would measure
+               our search budget, not the market. Without an Adzuna total, the sample count is used
+               and labelled as such.
   competition  distinct employers: >= 30 -> 2, 10-29 -> 1, < 10 -> 0
   urgency      >= 40% of dated postings are 7 days old or newer -> 1
   seniority    >= 50% of postings are senior/lead -> 1
@@ -34,6 +38,16 @@ NO_EVIDENCE_CAVEAT = ("No relevant postings were found, so no meaningful conclus
                       "'Competitive' is a provisional, neutral placeholder.")
 
 
+def estimated_volume(d: DemandStats) -> tuple[int, str]:
+    """(relevant listings in the market, human-readable signal). See the module docstring."""
+    if d.total_available and d.n_fetched_unique:
+        rate = min(1.0, d.n_relevant / d.n_fetched_unique)
+        est = round(d.total_available * rate)
+        return est, (f"about {est:,} relevant listings estimated in the market "
+                     f"({d.total_available:,} listed x {rate:.0%} relevant in our sample)")
+    return d.n_relevant, f"{d.n_relevant} relevant postings in our sample (no market total available)"
+
+
 def hiring_outlook(d: DemandStats, caveats: list[str] | tuple[str, ...] = ()) -> HiringOutlook:
     n = d.n_relevant
     if n == 0:
@@ -42,8 +56,9 @@ def hiring_outlook(d: DemandStats, caveats: list[str] | tuple[str, ...] = ()) ->
                              caveat=NO_EVIDENCE_CAVEAT, signals=["0 relevant postings", LIMITATION])
     scored: list[tuple[int, str]] = []
 
-    volume = 2 if n >= 200 else 1 if n >= 50 else 0
-    scored.append((volume, f"{n} relevant postings"))
+    volume_n, volume_text = estimated_volume(d)
+    volume = 2 if volume_n >= 200 else 1 if volume_n >= 50 else 0
+    scored.append((volume, volume_text))
 
     competition = 2 if d.distinct_employers >= 30 else 1 if d.distinct_employers >= 10 else 0
     scored.append((competition, f"{d.distinct_employers} distinct employers hiring"))

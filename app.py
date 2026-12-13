@@ -276,7 +276,9 @@ def brief_view(result: RunResult) -> None:
     r = b.recommendations
     st.subheader("Recommendations")
     band = (f"{money(r.salary_band.low, r.salary_band.currency)} – {money(r.salary_band.high, r.salary_band.currency)} "
-            f"({r.salary_band.basis})" if r.salary_band else (r.salary_band_note or "No salary evidence"))
+            f"({r.salary_band.basis}; {CONFIDENCE_ICON[r.salary_band.confidence]} confidence)"
+            + (f"  \n⚠️ {r.salary_band.caveat}" if r.salary_band.caveat else "")
+            if r.salary_band else (r.salary_band_note or "No salary evidence"))
     st.markdown(f"- **Job title:** {r.job_title or r.note}\n- **Salary band:** {band}\n"
                 f"- **Top skills:** {', '.join(r.top_skills) or 'none found'}")
 

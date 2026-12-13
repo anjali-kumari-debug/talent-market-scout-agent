@@ -25,8 +25,8 @@ Tick items as they are **actually** done. Do not tick from memory: re-run the ch
 ## Live verification (needs keys)
 - [ ] `.venv/bin/python -m pytest -m live`: 2 passed (not skipped)
 - [ ] Adzuna `max_days_old` and the 50-results-per-page cap confirmed on a real call
-- [ ] `samples/clear_data_analyst_bangalore/`: brief.json, brief.md, questions.md
-- [ ] `samples/ambiguous_engineer_texas/`: pause happened, Q&A appears in the run notes
+- [ ] `samples/clear_request/`: brief.json, brief.md, questions.md
+- [ ] `samples/ambiguous_request/`: pause happened, Q&A appears in the run notes
 - [ ] `.venv/bin/python -m evals.run_evals`, with `evals/results.md` reviewed
 
 ## Deliverables

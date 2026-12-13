@@ -18,11 +18,11 @@ echo "== 1/3 Live smoke test (1 Adzuna call + 1 LLM call)"
 $PY -m pytest -m live -v
 
 echo "== 2/3 Sample: clear request"
-$PY -m talent_scout "Data Analyst, Bangalore" --save samples/clear_data_analyst_bangalore
+$PY -m talent_scout "Data Analyst, Bangalore" --save samples/clear_request
 
 echo "== 3/3 Sample: ambiguous request (scripted answers to the clarifying questions)"
 $PY -m talent_scout "Engineer, Texas" --answers "Software engineer" "Austin, Texas" \
-  --save samples/ambiguous_engineer_texas
+  --save samples/ambiguous_request
 
 if [[ "${1:-}" == "--evals" ]]; then
   echo "== Evals (10 live cases)"

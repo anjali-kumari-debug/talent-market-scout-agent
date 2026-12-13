@@ -1,23 +1,23 @@
 # Evaluation report (offline)
 
-Generated 2026-12-13 13:39:51 IST · commit 059499b (uncommitted changes) · Python 3.13.16  
+Generated 2026-12-13 16:35:05 IST · commit 24eb3a0 (uncommitted changes) · Python 3.13.16  
 Reproduce: `python -m evals.harness`
 
 ## Automated test suite (offline, by area)
 
-pytest: **273 passed, 0 failed, 0 skipped** of 273 collected (8.6s). Live tests are deselected by default.
+pytest: **287 passed, 0 failed, 0 skipped** of 287 collected (8.8s). Live tests are deselected by default.
 
 | Area | Tests | Passed | Failed |
 |---|---|---|---|
-| 01 Unit: analytics, normalisation, validation, routing | 84 | 84 | 0 |
+| 01 Unit: analytics, normalisation, validation, routing | 92 | 92 | 0 |
 | 02 Integration: LangGraph state transitions | 35 | 35 | 0 |
 | 03 Interrupt and resume | 29 | 29 | 0 |
-| 04 Model-selected tool execution | 24 | 24 | 0 |
+| 04 Model-selected tool execution | 25 | 25 | 0 |
 | 05 Broadening and retry limits | 14 | 14 | 0 |
 | 06 API errors and rate limits | 18 | 18 | 0 |
 | 07 Batch processing and aggregation | 32 | 32 | 0 |
 | 08 Structured-output validation | 13 | 13 | 0 |
-| 09 Evidence and numerical grounding | 44 | 44 | 0 |
+| 09 Evidence and numerical grounding | 46 | 46 | 0 |
 | 10 Prompt-injection resistance | 17 | 17 | 0 |
 | 11 Session isolation | 4 | 4 | 0 |
 | 12 End-to-end clear and ambiguous (UI + runner) | 14 | 14 | 0 |

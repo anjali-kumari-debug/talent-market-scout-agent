@@ -208,8 +208,14 @@ def build_recommendations(stats: MarketStats, title: str) -> Recommendations:
     pay = stats.salary
     band, note = None, None
     if pay.median is not None and pay.n_disclosed >= MIN_PAY_FOR_BAND:
+        # Same confidence rule as the pay insight, so the band can't look firmer than its evidence.
+        level, why = score_confidence(pay.n_disclosed, pay_caveats(pay.p25, pay.median, pay.p75, pay.disclosure_rate)
+                                      + coverage_caveats(stats.location_widened, stats.failed_batches))
         band = SalaryBand(low=pay.p25, high=pay.p75, currency=pay.currency,
-                          basis=f"P25-P75 of {pay.n_disclosed} postings that disclose pay")
+                          basis=f"P25-P75 of {pay.n_disclosed} postings that disclose pay",
+                          n_postings=pay.n_disclosed, confidence=level,
+                          caveat=(f"Low confidence: based on only {pay.n_disclosed} postings with stated pay "
+                                  f"({why}); directional only, not a firm band.") if level == "Low" else None)
     else:
         note = f"No band: only {pay.n_disclosed} posting(s) disclose pay (need {MIN_PAY_FOR_BAND})."
     return Recommendations(job_title=title, salary_band=band, salary_band_note=note,

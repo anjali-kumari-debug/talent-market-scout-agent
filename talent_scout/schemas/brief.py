@@ -87,6 +87,7 @@ class SalaryStats(BaseModel):
     min: Optional[float] = None
     max: Optional[float] = None
     evidence_ids: list[str] = []
+    annual_by_id: dict[str, float] = {}  # posting id -> annual value used (lets a reviewer recompute quartiles)
     note: Optional[str] = None
 
 
@@ -165,6 +166,9 @@ class SalaryBand(BaseModel):
     currency: str
     period: Literal["annual"] = "annual"
     basis: str
+    n_postings: int = 0                  # postings with stated pay behind the band
+    confidence: Confidence = "Low"       # same rule as the pay insight
+    caveat: Optional[str] = None         # set when the band is only directional
 
 
 class Recommendations(BaseModel):

@@ -17,7 +17,7 @@ from typing import Any, Callable, Literal, Optional
 
 from langgraph.types import Command
 
-from talent_scout.config import get_settings
+from talent_scout.config import get_settings, redact_secrets
 from talent_scout.graph import build_graph
 from talent_scout.schemas.brief import MarketBrief
 from talent_scout.state import Preferences
@@ -140,13 +140,83 @@ class Runner:
                 self._busy.discard(thread_id)
 
 
-def save_run(result: RunResult, folder: str | Path, request: str) -> Path:
-    """Write brief.json, brief.md and questions.md (the samples/ format)."""
+def posting_snapshot(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every analysed posting with the fields the numbers are built from (no full descriptions)."""
+    from talent_scout.analytics.skills import canonical_skill
+    from talent_scout.nodes.analyse import relevant_postings, select_for_analysis
+    analysed, _ = select_for_analysis(state)
+    relevant = {p.id for p in relevant_postings(state)}
+    facts = {f.posting_id: f for f in state.get("extractions") or []}
+    rows = []
+    for p in analysed:
+        f = facts.get(p.id)
+        rows.append({
+            "id": p.id, "title": p.title, "company": p.company, "location": p.location, "created": p.created,
+            "salary_min": p.salary_min, "salary_max": p.salary_max, "salary_is_predicted": p.salary_is_predicted,
+            "salary_currency": p.salary_currency, "url": p.redirect_url, "source_query": p.source_query,
+            "relevant": p.id in relevant, "has_facts": f is not None,
+            "skills": sorted({canonical_skill(s) for s in f.skills}) if f else [],
+            "pay_period_hint": f.pay_period_hint if f else None,
+        })
+    return rows
+
+
+SOURCE = {
+    "provider": "Adzuna",
+    "endpoint": "https://api.adzuna.com/v1/api/jobs/{country}/search/{page} (credentials omitted)",
+    "attribution": "Job postings and salary data: the Adzuna API (https://www.adzuna.com).",
+    "stored_evidence": "Posting ID, title, company, location, date, stated salary, Adzuna link. "
+                       "Description text is not stored.",
+}
+
+
+def run_metadata(result: RunResult, request: str, started_at: Optional[str]) -> dict[str, Any]:
+    """Provenance for a saved run: when, which model, which source, every search attempt and the funnel."""
+    v, notes = result.state, result.brief.run_notes
+    counts = v.get("search_counts")
+    return {
+        "request": request,
+        "thread_id": result.thread_id,
+        "started_at": started_at or notes.generated_at,
+        "finished_at": notes.generated_at,
+        "model": notes.model,
+        "source": SOURCE,
+        "search_plan": v["search_plan"].model_dump() if v.get("search_plan") else None,
+        "search_attempts": [r.model_dump(exclude={"postings"}) for r in v.get("search_log") or []],
+        "broaden_retries": notes.broaden_retries,
+        "counts": {"fetched_unique": notes.postings_fetched_unique, "title_match": notes.postings_title_match,
+                   "analysed": notes.postings_analysed, "relevant": notes.postings_relevant,
+                   "batches": notes.batches, "failed_batches": notes.failed_batches,
+                   "funnel": counts.model_dump() if counts else {}},
+        "questions_and_answers": notes.questions_and_answers,
+        "assumptions": notes.assumptions,
+        "warnings": notes.warnings,
+        "errors": notes.errors,
+    }
+
+
+def save_run(result: RunResult, folder: str | Path, request: str, started_at: Optional[str] = None) -> Path:
+    """Write the samples/ format: brief.json, brief.md, questions.md, run_metadata.json,
+    stats.json and postings.json. Every file passes through redact_secrets before it is written."""
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     assert result.brief is not None, "only finished runs can be saved"
-    (out / "brief.json").write_text(json.dumps(result.brief.model_dump(), indent=2, ensure_ascii=False) + "\n")
-    (out / "brief.md").write_text(result.markdown or "")
+
+    def write(name: str, text: str) -> None:
+        (out / name).write_text(redact_secrets(text))
+
+    def dump(obj: Any) -> str:
+        return json.dumps(obj, indent=2, ensure_ascii=False, default=str) + "\n"
+
+    write("brief.json", dump(result.brief.model_dump()))
+    write("brief.md", result.markdown or "")
+    write("run_metadata.json", dump(run_metadata(result, request, started_at)))
+    # Traceability: the full statistics and a snapshot of every analysed posting, so each number
+    # in the brief can be re-derived (python -m evals.verify_sample <folder>).
+    stats = result.state.get("stats")
+    if stats is not None:
+        write("stats.json", dump(stats.model_dump()))
+    write("postings.json", dump(posting_snapshot(result.state)))
     qas = result.brief.run_notes.questions_and_answers
     lines = [f"# Run transcript", "", f"**Request:** {request}", ""]
     if qas:
@@ -156,5 +226,5 @@ def save_run(result: RunResult, folder: str | Path, request: str) -> Path:
                   for qa in qas]
     else:
         lines.append("The request was clear, so the agent did not pause to ask questions.")
-    (out / "questions.md").write_text("\n".join(lines) + "\n")
+    write("questions.md", "\n".join(lines) + "\n")
     return out

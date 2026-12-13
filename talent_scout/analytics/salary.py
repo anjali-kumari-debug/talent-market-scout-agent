@@ -152,6 +152,7 @@ def salary_stats(relevant: list[Posting], facts: dict[str, PostingFacts], curren
         n_converted_monthly=conversions["month"],
         n_outliers_removed=outliers,
         evidence_ids=[i for _, i in annual],
+        annual_by_id={i: round(v, 2) for v, i in annual},
     )
     if not annual:
         stats.note = "No postings disclosed pay (predicted salaries are excluded)."

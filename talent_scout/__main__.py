@@ -3,13 +3,14 @@
     python -m talent_scout "Data Analyst, Bangalore"
     python -m talent_scout "Engineer, Texas"                         # pauses and asks
     python -m talent_scout "Engineer, Texas" --answers "Software" "Austin"   # scripted answers
-    python -m talent_scout "Data Analyst, Bangalore" --save samples/clear_data_analyst_bangalore
+    python -m talent_scout "Data Analyst, Bangalore" --save samples/clear_request
     python -m talent_scout --show-graph                              # print the graph (Mermaid)
 """
 
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import sys
 
 from talent_scout.graph import build_graph
@@ -50,6 +51,7 @@ def main() -> int:
         return 2
 
     runner = Runner()
+    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     print(f"Request: {args.request}")
     result = runner.start(args.request, on_progress=_progress, approve_plan=args.approve_plan or None)
     print(f"Thread id: {result.thread_id}")
@@ -80,7 +82,7 @@ def main() -> int:
 
     print("\n" + (result.markdown or "(no brief produced)"))
     if args.save:
-        print(f"Saved to {save_run(result, args.save, args.request)}/")
+        print(f"Saved to {save_run(result, args.save, args.request, started_at)}/")
     return 0
 
 

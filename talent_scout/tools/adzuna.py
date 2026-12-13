@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 import httpx
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from langchain_core.tools import tool
 
 from talent_scout.config import COUNTRY_CURRENCY, SUPPORTED_COUNTRIES, get_settings, redact_secrets
@@ -97,8 +98,19 @@ def _iso_utc(value: Any) -> Optional[str]:
 
 
 def _url(value: Any) -> Optional[str]:
+    """http(s) links only, without tracking parameters.
+
+    Adzuna puts the caller's app id in `utm_source`; keeping it would leak a credential
+    into saved briefs. Any parameter carrying the app id is dropped as well.
+    """
     url = str(value or "").strip()
-    return url if url.startswith(("https://", "http://")) else None
+    if not url.startswith(("https://", "http://")):
+        return None
+    app_id = get_settings().adzuna_app_id
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if not k.lower().startswith("utm_") and not (app_id and v == app_id)]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 def _to_posting(raw: dict[str, Any], source_query: str, country: str = "") -> Optional[Posting]:
